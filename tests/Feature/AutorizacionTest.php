@@ -20,15 +20,7 @@ class AutorizacionTest extends TestCase
     {
         parent::setUp();
 
-        $conexion = DB::connection();
-        $this->assertContains(
-            [$conexion->getDriverName(), $conexion->getDatabaseName()],
-            [['sqlite', ':memory:'], ['mysql', 'aseis_rbac_testing']],
-            'La suite requiere una base de pruebas aislada.'
-        );
-        $this->artisan('migrate')->assertSuccessful();
-        $conexion->beginTransaction();
-        $this->beforeApplicationDestroyed(fn () => $conexion->rollBack());
+        $this->prepararBaseAislada();
         $this->seed([RbacSeeder::class, BloqueASeeder::class]);
         $this->withoutVite();
     }
@@ -74,7 +66,8 @@ class AutorizacionTest extends TestCase
 
         $this->get('/')->assertOk();
         foreach ($rutas as [$metodo, $uri]) {
-            $this->call($metodo, $uri)->assertUnauthorized();
+            $this->json($metodo, $uri)->assertUnauthorized();
+            $this->call($metodo, $uri)->assertRedirectToRoute('login');
         }
         $this->actingAs($usuario);
         foreach ($rutas as [$metodo, $uri]) {
@@ -87,7 +80,7 @@ class AutorizacionTest extends TestCase
     {
         // Activa la verificación CSRF que Laravel omite durante las pruebas HTTP.
         $this->app->instance('env', 'local');
-        $this->post('/alternativas')->assertUnauthorized();
+        $this->postJson('/alternativas')->assertUnauthorized();
         $this->getJson('/alternativas')->assertUnauthorized();
         $this->actingAs($this->usuarioCon('encargado_registro'))->post('/alternativas')->assertStatus(419);
     }
@@ -277,7 +270,7 @@ class AutorizacionTest extends TestCase
         $anterior = 'evidencias/cotizaciones/anterior.pdf';
         Storage::disk('public')->put($anterior, 'Evidencia anterior');
         $c->update(['archivo' => $anterior]);
-        $this->get($c->archivo_url)->assertUnauthorized();
+        $this->get($c->archivo_url)->assertRedirectToRoute('login');
         $this->actingAs($this->usuarioCon('encargado_registro'))->get($c->archivo_url)->assertOk();
         $this->patch("/cotizaciones/{$c->id}", ['monto' => 140])->assertRedirect();
         Storage::disk('public')->assertExists($anterior);

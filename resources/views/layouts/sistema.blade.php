@@ -89,6 +89,12 @@
                         @endforeach
                     </div>
                 @endforeach
+                @canany(['usuarios.ver', 'usuarios.crear', 'roles.ver', 'permisos.ver'])
+                    <div>
+                        <p class="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Administración</p>
+                        <a href="{{ route('panel.inicio') }}" class="block rounded-l-full px-3 py-2 {{ request()->routeIs('panel.*') ? 'bg-fondo-200 font-semibold text-petroleo-700' : 'hover:bg-white/10 hover:text-white' }}">Usuarios y roles</a>
+                    </div>
+                @endcanany
             </nav>
         </aside>
 
@@ -101,6 +107,17 @@
                     </svg>
                 </button>
                 <h1 class="text-xl font-semibold text-noche-900 sm:text-2xl">@yield('titulo', 'Inicio')</h1>
+                @auth
+                    <form method="POST" action="{{ route('logout') }}" class="ml-auto flex min-w-0 items-center gap-3">
+                        @csrf
+                        <span class="hidden truncate text-sm text-slate-600 sm:block">{{ auth()->user()->name }}</span>
+                        <x-boton variante="secundario" class="shrink-0">Cerrar sesión</x-boton>
+                    </form>
+                @else
+                    @unless (request()->routeIs('login', 'login.store'))
+                        <x-boton :href="route('login')" class="ml-auto shrink-0">Iniciar sesión</x-boton>
+                    @endunless
+                @endauth
             </header>
 
             <main class="flex-1 px-4 pb-8 sm:px-6 lg:px-8">

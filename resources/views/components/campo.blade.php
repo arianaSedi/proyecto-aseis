@@ -11,7 +11,7 @@
     @if ($tipo === 'textarea')
         <textarea name="{{ $nombre }}" rows="3" class="{{ $estilo }}">{{ old($nombre, $valor) }}</textarea>
     @else
-        <input type="{{ $tipo }}" name="{{ $nombre }}" value="{{ old($nombre, $valor) }}"
+        <input type="{{ $tipo }}" name="{{ $nombre }}" @if ($tipo !== 'password') value="{{ old($nombre, $valor) }}" @endif
                @if ($paso) step="{{ $paso }}" min="0" @endif
                {{ $attributes->except('class') }}
                class="{{ $estilo }}">

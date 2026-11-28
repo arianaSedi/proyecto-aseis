@@ -2,6 +2,7 @@
 
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Asignaciones;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 
@@ -24,7 +25,7 @@ Artisan::command('aseis:otorgar-admin {email : Correo de una cuenta existente}',
         return 1;
     }
 
-    $usuario->asignarRol($rol);
+    Asignaciones::transaccion(fn () => $usuario->asignarRol($rol));
     $this->info("Rol administrador asignado a {$usuario->email}.");
 
     return 0;

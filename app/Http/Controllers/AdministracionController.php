@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Permiso;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Asignaciones;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
 class AdministracionController extends Controller
 {
+    public function __construct(private Asignaciones $asignaciones) {}
+
     public function usuarios(): JsonResponse
     {
         return response()->json(User::select('id', 'name', 'email')
@@ -28,28 +31,28 @@ class AdministracionController extends Controller
 
     public function asignarRol(User $usuario, Role $rol): Response
     {
-        $usuario->asignarRol($rol);
+        $this->asignaciones->cambiarRol($usuario, $rol, true);
 
         return response()->noContent();
     }
 
     public function retirarRol(User $usuario, Role $rol): Response
     {
-        $usuario->roles()->detach($rol->id);
+        $this->asignaciones->cambiarRol($usuario, $rol, false);
 
         return response()->noContent();
     }
 
     public function asignarPermiso(Role $rol, Permiso $permiso): Response
     {
-        $rol->asignarPermiso($permiso);
+        $this->asignaciones->cambiarPermiso($rol, $permiso, true);
 
         return response()->noContent();
     }
 
     public function retirarPermiso(Role $rol, Permiso $permiso): Response
     {
-        $rol->permisos()->detach($permiso->id);
+        $this->asignaciones->cambiarPermiso($rol, $permiso, false);
 
         return response()->noContent();
     }
