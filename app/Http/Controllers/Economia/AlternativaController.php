@@ -4,9 +4,10 @@ namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
 use App\Models\Alternativa;
+use App\Models\Cotizacion;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Illuminate\Support\Facades\Storage;
 
 class AlternativaController extends Controller
 {
@@ -60,14 +61,16 @@ class AlternativaController extends Controller
 
     public function destroy(Alternativa $alternativa)
     {
-        $archivos = $alternativa->cotizaciones()
-            ->pluck('archivo')
-            ->filter();
+        $archivos = DB::transaction(function () use ($alternativa) {
+            $alternativa = Alternativa::lockForUpdate()->findOrFail($alternativa->id);
+            $archivos = $alternativa->cotizaciones()->lockForUpdate()->pluck('archivo')->filter();
+            $alternativa->delete();
 
-        $alternativa->delete();
+            return $archivos;
+        });
 
         foreach ($archivos as $archivo) {
-            Storage::disk('public')->delete($archivo);
+            Cotizacion::discoDeEvidencia($archivo)->delete($archivo);
         }
 
         return redirect()->route('alternativas.index')

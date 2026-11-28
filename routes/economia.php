@@ -12,30 +12,40 @@ use App\Http\Controllers\Economia\ReemplazoController;
 Route::prefix('economia')->name('economia.')->group(function () {
 
     Route::get('/matematica', [MatematicaFinancieraController::class, 'index'])
-        ->name('matematica');
+        ->can('matematica.ver')->name('matematica');
 
     Route::post('/matematica/calcular', [MatematicaFinancieraController::class, 'calcular'])
-        ->name('matematica.calcular');
+        ->can('matematica.ver')->can('matematica.calcular')->name('matematica.calcular');
 
-    Route::get('/evaluacion', [EvaluacionEconomicaController::class, 'index'])
-        ->name('evaluacion');
-
-    Route::get('/depreciacion', [DepreciacionController::class, 'index'])
-        ->name('depreciacion');
-
-    Route::get('/impuestos', [ImpuestosController::class, 'index'])
-        ->name('impuestos');
-
-    Route::get('/reemplazo', [ReemplazoController::class, 'index'])
-        ->name('reemplazo');
+    // Estos módulos cargan alternativas y cotizaciones y calculan en la misma petición GET.
+    Route::middleware(['can:alternativas.ver', 'can:cotizaciones.ver'])->group(function () {
+        Route::get('/evaluacion', [EvaluacionEconomicaController::class, 'index'])
+            ->can('evaluacion.ver')->can('evaluacion.calcular')->name('evaluacion');
+        Route::get('/depreciacion', [DepreciacionController::class, 'index'])
+            ->can('depreciacion.ver')->can('depreciacion.calcular')->name('depreciacion');
+        Route::get('/impuestos', [ImpuestosController::class, 'index'])
+            ->can('impuestos.ver')->can('impuestos.calcular')->name('impuestos');
+        Route::get('/reemplazo', [ReemplazoController::class, 'index'])
+            ->can('reemplazo.ver')->can('reemplazo.calcular')->name('reemplazo');
+    });
 });
 
-Route::resource('alternativas', AlternativaController::class);
+Route::resource('alternativas', AlternativaController::class)
+    ->middlewareFor(['index', 'show'], ['can:alternativas.ver', 'can:cotizaciones.ver'])
+    ->middlewareFor(['create', 'store'], 'can:alternativas.crear')
+    ->middlewareFor(['edit', 'update'], 'can:alternativas.editar')
+    ->middlewareFor('destroy', ['can:alternativas.eliminar', 'can:cotizaciones.eliminar']);
 
 Route::post('/alternativas/{alternativa}/cotizaciones', [
     CotizacionController::class, 'store'
-])->name('alternativas.cotizaciones.store');
+])->can('cotizaciones.crear')->name('alternativas.cotizaciones.store');
+
+Route::match(['put', 'patch'], '/cotizaciones/{cotizacion}', [CotizacionController::class, 'update'])
+    ->can('cotizaciones.editar')->name('cotizaciones.update');
+
+Route::get('/storage/evidencias/cotizaciones/{archivo}', [CotizacionController::class, 'evidencia'])
+    ->can('cotizaciones.ver')->name('cotizaciones.evidencia');
 
 Route::delete('/cotizaciones/{cotizacion}', [
     CotizacionController::class, 'destroy'
-])->name('cotizaciones.destroy');
+])->can('cotizaciones.eliminar')->name('cotizaciones.destroy');

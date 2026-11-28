@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
 
 class Cotizacion extends Model
@@ -39,7 +40,14 @@ class Cotizacion extends Model
     public function getArchivoUrlAttribute(): ?string
     {
         return $this->archivo
-            ? Storage::disk('public')->url($this->archivo)
+            ? route('cotizaciones.evidencia', ['archivo' => basename($this->archivo)])
             : null;
+    }
+
+    public static function discoDeEvidencia(string $archivo): FilesystemAdapter
+    {
+        $privado = Storage::disk('local');
+
+        return $privado->exists($archivo) ? $privado : Storage::disk('public');
     }
 }

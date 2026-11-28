@@ -48,24 +48,24 @@ $bloqueA = function (): Collection {
 
 Route::prefix('maqueta')->name('maqueta.')->group(function () use ($bloqueA) {
     Route::get('/alternativas', fn () => view('alternativas.index', ['alternativas' => $bloqueA()]))
-        ->name('alternativas');
+        ->can('alternativas.ver')->can('cotizaciones.ver')->name('alternativas');
 
     Route::get('/alternativas/nueva', fn () => view('alternativas.form', ['alternativa' => null]))
-        ->name('alternativas.nueva');
+        ->can('alternativas.crear')->name('alternativas.nueva');
 
     Route::get('/alternativas/{codigo}', function (string $codigo) use ($bloqueA) {
         $alternativa = $bloqueA()->firstWhere('codigo', strtoupper($codigo));
         abort_unless($alternativa, 404);
 
         return view('alternativas.show', ['alternativa' => $alternativa]);
-    })->name('alternativas.ver');
+    })->can('alternativas.ver')->can('cotizaciones.ver')->name('alternativas.ver');
 
     Route::get('/alternativas/{codigo}/editar', function (string $codigo) use ($bloqueA) {
         $alternativa = $bloqueA()->firstWhere('codigo', strtoupper($codigo));
         abort_unless($alternativa, 404);
 
         return view('alternativas.form', ['alternativa' => $alternativa]);
-    })->name('alternativas.editar');
+    })->can('alternativas.editar')->name('alternativas.editar');
 });
 
 
@@ -147,7 +147,8 @@ Route::get('/maqueta/evaluacion', function (Request $request) use ($bloqueA, $ev
         'fuenteTmar' => 'Valor de prueba; pendiente de confirmar con la ASEIS o el docente',
         'resultados' => $resultados,
     ]);
-})->name('maqueta.evaluacion');
+})->middleware(['can:alternativas.ver', 'can:cotizaciones.ver', 'can:evaluacion.ver', 'can:evaluacion.calcular'])
+    ->name('maqueta.evaluacion');
 
 
 $depreciar = function (float $costo, float $salvamento, int $n): array {
@@ -191,4 +192,5 @@ Route::get('/maqueta/depreciacion', function (Request $request) use ($bloqueA, $
         'seleccionada' => $seleccionada,
         'tablas' => $depreciar($seleccionada->inversion, $seleccionada->salvamento, $seleccionada->vida_util),
     ]);
-})->name('maqueta.depreciacion');
+})->middleware(['can:alternativas.ver', 'can:cotizaciones.ver', 'can:depreciacion.ver', 'can:depreciacion.calcular'])
+    ->name('maqueta.depreciacion');

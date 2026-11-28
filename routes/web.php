@@ -6,5 +6,8 @@ Route::get('/', function () {
     return view('inicio');
 })->name('inicio');
 
-require __DIR__.'/economia.php';
-require __DIR__.'/maquetas.php';
+Route::middleware('auth')->group(function () {
+    require __DIR__.'/economia.php';
+    require __DIR__.'/maquetas.php';
+    require __DIR__.'/administracion.php';
+});

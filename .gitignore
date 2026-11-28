@@ -22,3 +22,6 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+docker-compose.yml
+Servidor Aseis/docker-compose.yml
+Servidor Aseis/apache/Dockerfile
