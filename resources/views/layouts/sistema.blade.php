@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('titulo', 'Inicio') · ASEIS</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="stylesheet" href="{{ asset('aseis.css') }}">
 </head>
 <body class="min-h-screen bg-fondo-200 text-noche-900">
     @php
@@ -45,16 +46,10 @@
         <aside id="menuLateral"
                class="sin-scroll fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col overflow-y-auto bg-noche-900 text-slate-300 transition-transform
                       lg:sticky lg:top-0 lg:h-screen lg:translate-x-0">
-            <div class="flex items-center gap-3 rounded-b-3xl bg-petroleo-700 px-6 py-5">
-                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-4 border-white/80 bg-petroleo-500 font-bold text-white">
-                    AS
-                </div>
-                <div>
-                    <p class="font-semibold text-white">ASEIS</p>
-                    <p class="text-xs text-petroleo-100">Decisión de inversión</p>
-                </div>
+            <div class="brand-row">
+                <a href="{{ route('inicio') }}" aria-label="ASEIS · Inicio"><img src="{{ asset('brand/aseis-azul.png') }}" alt="ASEIS, Universidad de El Salvador"></a>
+                <button id="cerrarMenu" type="button" aria-label="Cerrar menú" class="lg:hidden">×</button>
             </div>
-
             <nav class="flex-1 space-y-4 py-5 pr-0 pl-4 text-sm">
                 @foreach ($secciones as $titulo => $items)
                     <div>
@@ -66,7 +61,7 @@
                             @endphp
 
                             @if ($destino)
-                                <a href="{{ route($destino) }}"
+                                <a href="{{ route($destino) }}" @if($activo) aria-current="page" @endif
                                    class="flex items-center gap-3 rounded-l-full py-2 pr-4 pl-3 transition
                                           {{ $activo ? 'bg-fondo-200 font-semibold text-petroleo-700' : 'hover:bg-white/10 hover:text-white' }}">
                                     <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
@@ -83,24 +78,24 @@
                                         <path d="{{ $iconos[$icono] }}" />
                                     </svg>
                                     <span class="flex-1 truncate">{{ $nombre }}</span>
-                                    <span class="text-[10px] uppercase">pronto</span>
                                 </span>
                             @endif
                         @endforeach
                     </div>
                 @endforeach
             </nav>
+            <div class="sidebar-foot"><img src="{{ asset('brand/aseis-blanco.png') }}" alt="ASEIS" width="78"><span>Decisión de inversión</span></div>
         </aside>
 
         {{-- Contenido --}}
        <div class="flex min-w-0 flex-1 flex-col">
             <header class="flex items-center gap-3 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-                <button id="botonMenu" type="button" class="rounded-xl bg-white p-2 shadow-sm lg:hidden" aria-label="Abrir menú">
+                <button id="botonMenu" type="button" class="rounded-xl bg-white p-2 shadow-sm lg:hidden" aria-label="Abrir menú" aria-controls="menuLateral" aria-expanded="false">
                     <svg class="h-6 w-6 text-petroleo-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
                 </button>
-                <h1 class="text-xl font-semibold text-noche-900 sm:text-2xl">@yield('titulo', 'Inicio')</h1>
+                <span class="crumb">Espacio de trabajo <b>/</b></span><h1 class="text-xl font-semibold text-noche-900 sm:text-2xl">@yield('titulo', 'Inicio')</h1>
             </header>
 
             <main class="flex-1 px-4 pb-8 sm:px-6 lg:px-8">
@@ -131,11 +126,24 @@
             const fondo = document.getElementById('fondoMenu');
             const boton = document.getElementById('botonMenu');
 
+            const cerrar = document.getElementById('cerrarMenu');
+            const contenido = document.querySelector('header').parentElement;
+            const escritorio = matchMedia('(min-width: 64rem)');
             function alternar(abrir) {
+                boton.setAttribute('aria-expanded', String(abrir));
+                menu.inert = !abrir && !escritorio.matches;
+                contenido.inert = abrir;
+                document.body.style.overflow = abrir ? 'hidden' : '';
+                if (abrir) cerrar.focus();
+                else if (menu.contains(document.activeElement) && !escritorio.matches) boton.focus();
                 menu.classList.toggle('-translate-x-full', !abrir);
                 fondo.classList.toggle('hidden', !abrir);
             }
 
+            alternar(false);
+            cerrar.addEventListener('click', () => alternar(false));
+            escritorio.addEventListener('change', () => alternar(false));
+            document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.inert) alternar(false); });
             boton.addEventListener('click', () => alternar(true));
             fondo.addEventListener('click', () => alternar(false));
         })();

@@ -43,6 +43,9 @@ class ImpuestosController extends Controller
             });
         })->sortBy('codigo')->values();
 
+        if ($cotizaciones->isEmpty() && !$request->boolean('json') && !$request->expectsJson()) {
+            return view('economia.sin-cotizaciones', ['titulo' => 'Después de impuestos']);
+        }
         abort_if(
             $cotizaciones->isEmpty(),
             404,

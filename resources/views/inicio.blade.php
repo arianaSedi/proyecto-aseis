@@ -3,15 +3,27 @@
 @section('titulo', 'Inicio')
 
 @section('contenido')
-    <div class="mb-8 rounded-2xl bg-white p-6 shadow">
-        <h2 class="text-2xl font-bold">Aplicación de apoyo a la decisión de inversión</h2>
-        <p class="mt-2 max-w-3xl text-slate-600">
-            Asociación de Estudiantes de Ingeniería de Sistemas (ASEIS). La aplicación integra el registro contable y
-            el sistema de costos con las técnicas de evaluación de Ingeniería Económica para recomendar la alternativa
-            de inversión más viable.
-        </p>
-    </div>
-
+    <section class="overview">
+        <div class="overview-copy">
+            <p class="overline"><span></span> Ingeniería económica</p>
+            <h2>Panel de inversión</h2>
+            <p>Compara las alternativas de maquinaria para personalización y evalúa su viabilidad económica.</p>
+            <a class="hero-action" href="{{ route('economia.evaluacion') }}">Evaluar alternativas <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+            <svg viewBox="0 0 300 190" fill="none">
+                <g stroke="#668dc0" opacity=".45"><path d="M0 135l145-76 150 76-145 76z M0 107l150 77 145-76 M38 155l145-77 M77 175l145-77 M38 116l150 77"/></g>
+                @foreach ([[35,118,24],[96,78,52],[157,34,85]] as [$x,$y,$h])
+                    <g transform="translate({{ $x }},{{ $y }})">
+                        <path d="M0 0l34 18v{{ $h }}L0 {{ $h }}z" fill="#0285fc"/>
+                        <path d="M34 18L68 0v{{ $h }}l-34 18z" fill="#1769b9"/>
+                        <path d="M0 0l34-18L68 0 34 18z" fill="#bfe5ef"/>
+                    </g>
+                @endforeach
+            </svg>
+        </div>
+    </section>
+    <h2 class="section-title">Resumen del Bloque A</h2>
     @php
         $enlace = fn (string $real, string $maqueta) => Route::has($real) ? route($real) : (Route::has($maqueta) ? route($maqueta) : null);
     @endphp
@@ -26,24 +38,8 @@
                      :href="$enlace('economia.evaluacion', 'maqueta.evaluacion')" />
     </div>
 
-    <div class="mb-8 grid gap-4 md:grid-cols-3">
-        <div class="rounded-2xl bg-white p-5 shadow">
-            <p class="text-xs uppercase tracking-wide text-slate-500">Organización</p>
-            <p class="mt-1 font-semibold">ASEIS</p>
-            <p class="text-sm text-slate-600">Asociación de estudiantes, sin fines de lucro</p>
-        </div>
-        <div class="rounded-2xl bg-white p-5 shadow">
-            <p class="text-xs uppercase tracking-wide text-slate-500">Decisión de inversión</p>
-            <p class="mt-1 font-semibold">Compra de maquinaria de personalización</p>
-            <p class="text-sm text-slate-600">Hoy encargan 330 camisas al año a $6.00 cada una</p>
-        </div>
-        <div class="rounded-2xl bg-white p-5 shadow">
-            <p class="text-xs uppercase tracking-wide text-slate-500">Alternativas</p>
-            <p class="mt-1 font-semibold">2 alternativas · 4 cotizaciones</p>
-            <p class="text-sm text-slate-600">Dos cotizaciones de proveedores distintos por alternativa</p>
-        </div>
-    </div>
-
+    <h2 class="section-title">Cotizaciones por alternativa</h2>
+    <p class="case-note">ASEIS encarga 330 camisas al año a $6.00 por unidad. Estas son las opciones de compra del Bloque A.</p>
     {{-- Alternativas y cotizaciones (Bloque A) --}}
     @php
         $alternativasBloqueA = [
@@ -71,7 +67,7 @@
             <div class="rounded-2xl bg-white p-6 shadow">
                 <p class="text-sm font-semibold text-slate-500">Alternativa {{ $alt['codigo'] }}</p>
                 <h2 class="mb-3 text-lg font-semibold">{{ $alt['nombre'] }}</h2>
-                <table class="w-full text-sm">
+                <div class="quote-scroll"><table class="w-full text-sm">
                     <thead class="bg-fondo-100 text-slate-600">
                         <tr>
                             <th class="px-3 py-2 text-left">Cotización</th>
@@ -91,7 +87,7 @@
                             </tr>
                         @endforeach
                     </tbody>
-                </table>
+                </table></div>
             </div>
         @endforeach
     </div>

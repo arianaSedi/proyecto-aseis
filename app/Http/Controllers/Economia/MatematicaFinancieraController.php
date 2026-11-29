@@ -36,7 +36,6 @@ class MatematicaFinancieraController extends Controller
         $n = (int) $request->periodos;
 
         $resultado = 0;
-        $formula = '';
         $concepto = '';
         $unidad = '$';
 
@@ -44,38 +43,32 @@ class MatematicaFinancieraController extends Controller
 
             case 'simple':
                 $resultado = $capital * $tasa * $n;
-                $formula = 'I = P × i × n';
                 $concepto = 'Interés simple';
                 break;
 
             case 'compuesto':
                 $resultado = $capital * (pow(1 + $tasa, $n) - 1);
-                $formula = 'I = P × [(1 + i)^n - 1]';
                 $concepto = 'Interés compuesto';
                 break;
 
             case 'presente':
                 $resultado = $capital / pow(1 + $tasa, $n);
-                $formula = 'P = F / (1 + i)^n';
                 $concepto = 'Valor presente';
                 break;
 
             case 'futuro':
                 $resultado = $capital * pow(1 + $tasa, $n);
-                $formula = 'F = P × (1 + i)^n';
                 $concepto = 'Valor futuro';
                 break;
 
             case 'efectiva':
                 $resultado = (pow(1 + $tasa / $n, $n) - 1) * 100;
-                $formula = 'TEA = (1 + j/m)^m - 1';
                 $concepto = 'Tasa efectiva anual';
                 $unidad = '%';
                 break;
 
             case 'nominal':
                 $resultado = $n * (pow(1 + $tasa, 1 / $n) - 1) * 100;
-                $formula = 'j = m × [(1 + TEA)^(1/m) - 1]';
                 $concepto = 'Tasa nominal anual';
                 $unidad = '%';
                 break;
@@ -86,7 +79,6 @@ class MatematicaFinancieraController extends Controller
 
                 $resultado = (pow(1 + $tasa, $origen / $destino) - 1) * 100;
 
-                $formula = 'i2 = (1 + i1)^(m1/m2) - 1';
                 $concepto = 'Tasa efectiva equivalente';
                 $unidad = '%';
                 break;
@@ -96,7 +88,6 @@ class MatematicaFinancieraController extends Controller
                     ? $capital * $n
                     : $capital * ((1 - pow(1 + $tasa, -$n)) / $tasa);
 
-                $formula = 'P = A × [(1 - (1+i)^(-n)) / i]';
                 $concepto = 'Valor presente de una anualidad (P/A)';
                 break;
 
@@ -105,7 +96,6 @@ class MatematicaFinancieraController extends Controller
                     ? $capital * $n
                     : $capital * ((pow(1 + $tasa, $n) - 1) / $tasa);
 
-                $formula = 'F = A × [((1+i)^n - 1) / i]';
                 $concepto = 'Valor futuro de una anualidad (F/A)';
                 break;
 
@@ -114,7 +104,6 @@ class MatematicaFinancieraController extends Controller
                     ? $capital / $n
                     : $capital * ($tasa / (1 - pow(1 + $tasa, -$n)));
 
-                $formula = 'A = P × [i / (1 - (1+i)^(-n))]';
                 $concepto = 'Recuperación de capital (A/P)';
                 break;
 
@@ -123,14 +112,12 @@ class MatematicaFinancieraController extends Controller
                     ? $capital / $n
                     : $capital * ($tasa / (pow(1 + $tasa, $n) - 1));
 
-                $formula = 'A = F × [i / ((1+i)^n - 1)]';
                 $concepto = 'Fondo de amortización (A/F)';
                 break;
         }
 
         return view('economia.matematica', [
             'resultado' => $resultado,
-            'formula' => $formula,
             'concepto' => $concepto,
             'unidad' => $unidad,
             'datos' => $request->all(),

@@ -138,7 +138,7 @@
 
                     <div class="mt-6 rounded bg-fondo-100 p-4">
                         <p class="text-sm text-slate-500">Fórmula</p>
-                        <p class="font-mono text-lg">{{ $formula }}</p>
+                        @include('economia.formula')
                     </div>
 
                                         

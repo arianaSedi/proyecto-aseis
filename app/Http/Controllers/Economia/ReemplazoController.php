@@ -39,6 +39,9 @@ class ReemplazoController extends Controller
             });
         })->sortBy('codigo')->values();
 
+        if ($cotizaciones->isEmpty() && !$request->boolean('json') && !$request->expectsJson()) {
+            return view('economia.sin-cotizaciones', ['titulo' => 'Reemplazo']);
+        }
         abort_if(
             $cotizaciones->isEmpty(),
             404,

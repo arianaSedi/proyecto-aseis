@@ -64,13 +64,24 @@
                 $cuadra = abs($total - $base) < 0.01;
             @endphp
             <x-tarjeta :titulo="$nombre">
-                <p class="-mt-2 mb-4 text-sm text-slate-600">
+                <div class="formula-matematica mb-4">
                     @if ($clave === 'linea_recta')
-                        D = (P − S) / n = {{ number_format($base, 2) }} / {{ $n }} = <strong>{{ $dinero($base / $n) }}</strong> por año
+                        <math display="block">
+                            <mi>D</mi><mo>=</mo>
+                            <mfrac><mrow><mi>P</mi><mo>−</mo><mi>S</mi></mrow><mi>n</mi></mfrac><mo>=</mo>
+                            <mfrac><mn>{{ number_format($base, 2) }}</mn><mn>{{ $n }}</mn></mfrac><mo>=</mo>
+                            <mtext>{{ $dinero($base / $n) }} por año</mtext>
+                        </math>
                     @else
-                        SDA = n(n + 1) / 2 = {{ $sda }} · D<sub>t</sub> = (años restantes / {{ $sda }}) × {{ number_format($base, 2) }}
+                        <math display="block">
+                            <mi>SDA</mi><mo>=</mo><mfrac><mrow><mi>n</mi><mo>(</mo><mi>n</mi><mo>+</mo><mn>1</mn><mo>)</mo></mrow><mn>2</mn></mfrac><mo>=</mo><mn>{{ $sda }}</mn>
+                        </math>
+                        <math display="block">
+                            <msub><mi>D</mi><mi>t</mi></msub><mo>=</mo>
+                            <mfrac><mtext>años restantes</mtext><mn>{{ $sda }}</mn></mfrac><mo>×</mo><mn>{{ number_format($base, 2) }}</mn>
+                        </math>
                     @endif
-                </p>
+                </div>
 
                 <table class="w-full text-sm">
                     <thead class="bg-fondo-100 text-slate-600">
