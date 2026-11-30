@@ -3,57 +3,32 @@
 namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
-use App\Models\Alternativa;
+use App\Services\FlujosAnuales;
+use App\Support\OfertasEconomicas;
+use App\Support\ReglasEconomicas;
 use Illuminate\Http\Request;
 
 class ImpuestosController extends Controller
 {
     public function index(Request $request)
     {
-        $request->validate([
-            'cotizacion' => 'nullable|string|max:20',
+        $parametros = ReglasEconomicas::validar($request, [
             'metodo' => 'nullable|in:linea_recta,suma_digitos',
-            'impuesto' => 'nullable|numeric|min:0|max:100',
-            'tmar' => 'nullable|numeric|min:0|max:1000',
+            'impuesto' => 'nullable|numeric|decimal:0,4|min:0|max:100',
+            'tmar' => 'nullable|numeric|decimal:0,4|min:0|max:1000',
         ]);
 
         // Parámetros de evaluación
-        $tasaImpuesto = (float) $request->query('impuesto', 0) / 100;
-        $tmar = (float) $request->query('tmar', 10) / 100;
-        $metodo = $request->query('metodo', 'linea_recta');
+        $tasaImpuesto = (float) ($parametros['impuesto'] ?? 0) / 100;
+        $tmar = (float) ($parametros['tmar'] ?? 10) / 100;
+        $metodo = ($parametros['metodo'] ?? 'linea_recta');
 
-        // Obtener datos de PostgreSQL
-        $alternativas = Alternativa::with('cotizaciones')
-            ->orderBy('codigo')
-            ->get();
-
-        $cotizaciones = $alternativas->flatMap(function ($a) {
-            return $a->cotizaciones->map(function ($c) use ($a) {
-                return (object) [
-                    'codigo' => $c->codigo,
-                    'nombre' => $c->descripcion,
-                    'proveedor' => $c->proveedor,
-                    'inversion' => (float) $c->monto,
-                    'salvamento' => (float) $c->monto
-                        * $a->porcentaje_salvamento / 100,
-                    'vida_util' => (int) $a->vida_util,
-                    'ingresos_anuales' => (float) $a->ingresos_anuales,
-                    'costos_anuales' => (float) $a->costos_anuales,
-                ];
-            });
-        })->sortBy('codigo')->values();
-
-        abort_if(
-            $cotizaciones->isEmpty(),
-            404,
-            'No existen cotizaciones registradas.'
-        );
-
-        // Seleccionar cotización
-        $seleccionada = $cotizaciones->firstWhere(
-            'codigo',
-            strtoupper($request->query('cotizacion', 'A1'))
-        ) ?? $cotizaciones->first();
+        $json = $request->boolean('json') || $request->prefers(['application/json', 'text/html']) !== 'text/html';
+        $cotizaciones = OfertasEconomicas::registradas();
+        $seleccionada = OfertasEconomicas::seleccionar($request, $cotizaciones);
+        if (! $seleccionada) {
+            return OfertasEconomicas::sinSeleccion($request, $json);
+        }
 
         $inversion = $seleccionada->inversion;
         $salvamento = $seleccionada->salvamento;
@@ -171,11 +146,12 @@ class ImpuestosController extends Controller
             'indicadores' => $indicadores,
             'indicadoresAntes' => $indicadoresAntes,
             'escudoFiscalTotal' => $escudoFiscalTotal,
-            'fuenteImpuesto' => 'Tasa configurable; pendiente de confirmar tratamiento tributario de ASEIS.',
+            'fuenteImpuesto' => $request->filled('impuesto') ? 'Introducida por el usuario' : 'Predeterminada de simulación',
+            'fuenteTmar' => $request->filled('tmar') ? 'Introducida por el usuario' : 'Predeterminada de simulación',
+            'supuestos' => 'Tasas en fracción por año. Impuesto sobre utilidad positiva, con salvamento al finalizar la vida útil.',
         ];
 
-        // Mostrar JSON mientras se desarrolla la vista
-        if ($request->boolean('json') || !view()->exists('impuestos.index')) {
+        if ($json) {
             return response()->json(
                 $datos,
                 200,
@@ -184,59 +160,7 @@ class ImpuestosController extends Controller
             );
         }
 
-        return view('impuestos.index', $datos);
-    }
-
-    private function calcularVPN(array $flujos, float $tasa): float
-    {
-        $vpn = 0;
-
-        foreach ($flujos as $anio => $flujo) {
-            $vpn += $flujo / pow(1 + $tasa, $anio);
-        }
-
-        return $vpn;
-    }
-
-    private function calcularTIR(array $flujos): ?float
-    {
-        $inferior = -0.99;
-        $superior = 10.0;
-
-        $vpnInferior = $this->calcularVPN($flujos, $inferior);
-        $vpnSuperior = $this->calcularVPN($flujos, $superior);
-
-        if (abs($vpnInferior) < 0.0000001) {
-            return $inferior;
-        }
-
-        if (abs($vpnSuperior) < 0.0000001) {
-            return $superior;
-        }
-
-        if ($vpnInferior * $vpnSuperior > 0) {
-            return null;
-        }
-
-        for ($i = 0; $i < 200; $i++) {
-
-            $medio = ($inferior + $superior) / 2;
-
-            $vpnMedio = $this->calcularVPN($flujos, $medio);
-
-            if (abs($vpnMedio) < 0.0000001) {
-                return $medio;
-            }
-
-            if ($vpnInferior * $vpnMedio <= 0) {
-                $superior = $medio;
-            } else {
-                $inferior = $medio;
-                $vpnInferior = $vpnMedio;
-            }
-        }
-
-        return ($inferior + $superior) / 2;
+        return view('economia.escenario', $datos + ['modulo' => 'impuestos']);
     }
 
     private function evaluar(
@@ -245,9 +169,9 @@ class ImpuestosController extends Controller
         int $n
     ): array {
 
-        $vpn = $this->calcularVPN($flujos, $tmar);
+        $vpn = FlujosAnuales::vpn($flujos, $tmar);
 
-        $tir = $this->calcularTIR($flujos);
+        $tir = FlujosAnuales::tir($flujos);
 
         $factorAP = $tmar == 0
             ? 1 / $n

@@ -4,6 +4,7 @@
 
 @section('contenido')
     @php
+        $puedeCalcular = Gate::allows('matematica.calcular');
         // Operación elegida (después de calcular o al volver con errores)
         $op = old('operacion', $datos['operacion'] ?? 'simple');
 
@@ -32,6 +33,15 @@
 
     <p class="mb-6 text-slate-600">Calculadora de intereses, tasas y equivalencias económicas.</p>
 
+    @if (! $puedeCalcular)
+        <x-tarjeta titulo="Operaciones disponibles en la calculadora" subtitulo="Tu cuenta puede consultar el módulo. Para realizar un cálculo necesitas permiso de cálculo.">
+            <dl class="grid gap-4 sm:grid-cols-2">
+                @foreach ($grupos as $grupo => $opciones)
+                    <div><dt class="font-semibold">{{ $grupo }}</dt><dd class="text-sm text-slate-600">{{ implode(', ', $opciones) }}</dd></div>
+                @endforeach
+            </dl>
+        </x-tarjeta>
+    @else
     <div class="grid gap-6 lg:grid-cols-5">
         {{-- Formulario --}}
         <form method="POST" action="{{ route('economia.matematica.calcular') }}"
@@ -53,22 +63,22 @@
 
             <label id="campoCapital" class="block text-sm">
                 <span id="labelCapital" class="mb-1 block text-slate-600">Capital ($)</span>
-                <input type="number" name="capital" id="capital" step="0.01" min="0"
-                       value="{{ old('capital', $datos['capital'] ?? 450) }}"
+                <input type="number" name="capital" id="capital" step="0.01" min="0" max="999999999999.99"
+                       value="{{ is_scalar($valor = old('capital', $datos['capital'] ?? '')) ? $valor : '' }}"
                        class="w-full rounded border border-fondo-300 px-3 py-2">
             </label>
 
             <label class="block text-sm">
                 <span id="labelTasa" class="mb-1 block text-slate-600">Tasa de interés por período (%)</span>
                 <input type="number" name="tasa" id="tasa" step="0.0001" min="0" max="1000" required
-                       value="{{ old('tasa', $datos['tasa'] ?? 10) }}"
+                       value="{{ is_scalar($valor = old('tasa', $datos['tasa'] ?? '')) ? $valor : '' }}"
                        class="w-full rounded border border-fondo-300 px-3 py-2">
             </label>
 
             <label class="block text-sm">
                 <span id="labelPeriodos" class="mb-1 block text-slate-600">Número de períodos</span>
                 <input type="number" name="periodos" id="periodos" min="1" max="1000" required
-                       value="{{ old('periodos', $datos['periodos'] ?? 5) }}"
+                       value="{{ is_scalar($valor = old('periodos', $datos['periodos'] ?? '')) ? $valor : '' }}"
                        class="w-full rounded border border-fondo-300 px-3 py-2">
             </label>
 
@@ -143,7 +153,7 @@
 
                                         
                     <div class="mt-4">
-                        <p class="mb-2 text-sm text-slate-500">Datos usados</p>
+                        <p class="mb-2 text-sm text-slate-500">Datos introducidos por el usuario</p>
 
                         <dl class="grid grid-cols-2 gap-y-1 text-sm sm:grid-cols-3">
 
@@ -216,9 +226,11 @@
             @endisset
         </div>
     </div>
+    @endif
 @endsection
 
 
+@if ($puedeCalcular)
 @push('scripts')
     <script>
         (function () {
@@ -281,3 +293,4 @@
         })();
     </script>
 @endpush
+@endif

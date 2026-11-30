@@ -5,6 +5,9 @@
 
     RewriteEngine On
 
+    # Las evidencias antiguas también pasan por Laravel si existe public/storage.
+    RewriteRule ^storage/+evidencias/+cotizaciones(?:/|$) index.php [END,NC]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

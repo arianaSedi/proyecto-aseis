@@ -3,72 +3,40 @@
 namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
-use App\Models\Alternativa;
+use App\Support\OfertasEconomicas;
+use App\Support\ReglasEconomicas;
 use Illuminate\Http\Request;
 
 class ReemplazoController extends Controller
 {
     public function index(Request $request)
     {
-        $request->validate([
-            'tmar' => 'nullable|numeric|min:0|max:100',
-            'cotizacion' => 'nullable|string|max:20',
-            'costo_mantenimiento' => 'nullable|numeric|min:0',
-            'incremento_mantenimiento' => 'nullable|numeric|min:0|max:100',
-            'perdida_valor' => 'nullable|numeric|min:0|max:100',
+        $parametros = ReglasEconomicas::validar($request, [
+            'tmar' => 'nullable|numeric|decimal:0,4|min:0|max:100',
+            'costo_mantenimiento' => 'nullable|numeric|decimal:0,2|min:0|max:999999999999.99',
+            'incremento_mantenimiento' => 'nullable|numeric|decimal:0,4|min:0|max:100',
+            'perdida_valor' => 'nullable|numeric|decimal:0,4|min:0|max:100',
         ]);
 
-        $tmar = (float) $request->query('tmar', 10) / 100;
+        $tmar = (float) ($parametros['tmar'] ?? 10) / 100;
 
-        $alternativas = Alternativa::with('cotizaciones')
-            ->orderBy('codigo')
-            ->get();
-
-        $cotizaciones = $alternativas->flatMap(function ($a) {
-            return $a->cotizaciones->map(function ($c) use ($a) {
-                return (object) [
-                    'codigo' => $c->codigo,
-                    'nombre' => $c->descripcion,
-                    'proveedor' => $c->proveedor,
-                    'inversion' => (float) $c->monto,
-                    'vida_util' => (int) $a->vida_util,
-                    'costos_anuales' => (float) $a->costos_anuales,
-                    'salvamento' => (float) $c->monto
-                        * $a->porcentaje_salvamento / 100,
-                ];
-            });
-        })->sortBy('codigo')->values();
-
-        abort_if(
-            $cotizaciones->isEmpty(),
-            404,
-            'No existen cotizaciones registradas.'
-        );
-
-        $seleccionada = $cotizaciones->firstWhere(
-            'codigo',
-            strtoupper($request->query('cotizacion', 'A1'))
-        ) ?? $cotizaciones->first();
+        $json = $request->boolean('json') || $request->prefers(['application/json', 'text/html']) !== 'text/html';
+        $cotizaciones = OfertasEconomicas::registradas();
+        $seleccionada = OfertasEconomicas::seleccionar($request, $cotizaciones);
+        if (! $seleccionada) {
+            return OfertasEconomicas::sinSeleccion($request, $json);
+        }
 
         $inversion = $seleccionada->inversion;
         $n = $seleccionada->vida_util;
 
         abort_if($n <= 0, 422, 'La vida útil debe ser positiva.');
 
-        $mantenimiento = (float) $request->query(
-            'costo_mantenimiento',
-            $seleccionada->costos_anuales
-        );
+        $mantenimiento = (float) ($parametros['costo_mantenimiento'] ?? $seleccionada->costos_anuales);
 
-        $incremento = (float) $request->query(
-            'incremento_mantenimiento',
-            20
-        ) / 100;
+        $incremento = (float) ($parametros['incremento_mantenimiento'] ?? 20) / 100;
 
-        $perdidaValor = (float) $request->query(
-            'perdida_valor',
-            30
-        ) / 100;
+        $perdidaValor = (float) ($parametros['perdida_valor'] ?? 30) / 100;
 
         $tabla = [];
         $vpMantenimiento = 0;
@@ -134,10 +102,17 @@ class ReemplazoController extends Controller
             'vidaEconomica' => $optimo['anio'],
             'caueMinimo' => $optimo['caue'],
             'optimo' => $optimo,
+            'origenParametros' => [
+                'tmar' => $request->filled('tmar') ? 'Usuario' : 'Predeterminada de simulación',
+                'mantenimiento' => $request->filled('costo_mantenimiento') ? 'Usuario' : 'Costo anual de la alternativa',
+                'incremento' => $request->filled('incremento_mantenimiento') ? 'Usuario' : 'Predeterminado de simulación',
+                'perdidaValor' => $request->filled('perdida_valor') ? 'Usuario' : 'Predeterminada de simulación',
+            ],
+            'supuestos' => 'Tasas en fracción anual. Mantenimiento al cierre del año y reventa según pérdida anual de valor.',
             'fuenteDatos' => 'Valores estimados para simulación académica. Pendientes de validación con ASEIS.',
         ];
 
-        if ($request->boolean('json') || !view()->exists('reemplazo.index')) {
+        if ($json) {
             return response()->json(
                 $datos,
                 200,
@@ -146,6 +121,6 @@ class ReemplazoController extends Controller
             );
         }
 
-        return view('reemplazo.index', $datos);
+        return view('economia.escenario', $datos + ['modulo' => 'reemplazo']);
     }
 }

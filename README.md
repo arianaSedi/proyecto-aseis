@@ -7,6 +7,28 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Administración de ASEIS
+
+Desde la carpeta del proyecto, aplica la actualización del catálogo a la instalación RBAC existente.
+
+```powershell
+docker compose exec -T app php artisan migrate --database=mysql --path=database/migrations/2026_11_29_000000_agregar_permiso_crear_usuarios.php
+```
+
+La migración incorpora `usuarios.crear` y lo concede al rol `administrador` al introducir el permiso. En una instalación nueva, el seeder inicial incluye el permiso al crear el rol. Las concesiones posteriores se administran desde [Usuarios y roles](http://localhost:8080/admin/panel).
+
+Una cuenta es **administradora operativa** cuando la unión de sus roles concede los siete permisos siguientes.
+
+| Capacidad | Permisos efectivos |
+|---|---|
+| Consultar la administración | `usuarios.ver`, `roles.ver`, `permisos.ver` |
+| Gestionar los roles de usuarios | `usuarios.asignar_roles`, `usuarios.retirar_roles` |
+| Gestionar los permisos de roles | `roles.asignar_permisos`, `roles.retirar_permisos` |
+
+La creación de cuentas requiere adicionalmente `usuarios.crear`. Cada cuenta nueva empieza sin roles. El panel muestra las secciones correspondientes a las capacidades concedidas. La ficha de una persona identifica todos los roles que conceden cada permiso.
+
+En la ficha de un rol, **Revisar impacto** muestra quiénes perderían o conservarían cada permiso en forma de recuentos. **Confirmar cambios** vuelve a calcular el impacto y pide otra confirmación cuando cambia. El panel y la API serializan las escrituras en una transacción de MySQL. Una retirada que elimina la última cuenta administradora operativa se revierte.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
