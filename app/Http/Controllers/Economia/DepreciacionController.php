@@ -3,45 +3,18 @@
 namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
-use App\Models\Alternativa;
+use App\Support\OfertasEconomicas;
 use Illuminate\Http\Request;
 
 class DepreciacionController extends Controller
 {
     public function index(Request $request)
     {
-        $alternativas = Alternativa::with('cotizaciones')
-            ->orderBy('codigo')
-            ->get();
-
-        $cotizaciones = $alternativas->flatMap(function ($alternativa) {
-
-            return $alternativa->cotizaciones->map(function ($c) use ($alternativa) {
-
-                return (object) [
-                    'codigo' => $c->codigo,
-                    'nombre' => $c->descripcion,
-                    'proveedor' => $c->proveedor,
-                    'inversion' => (float) $c->monto,
-                    'salvamento' => (float) $c->monto
-                        * $alternativa->porcentaje_salvamento / 100,
-                    'vida_util' => (int) $alternativa->vida_util,
-                ];
-
-            });
-
-        })->sortBy('codigo')->values();
-
-        abort_if(
-            $cotizaciones->isEmpty(),
-            404,
-            'No existen cotizaciones para calcular la depreciación.'
-        );
-
-        $seleccionada = $cotizaciones->firstWhere(
-            'codigo',
-            strtoupper($request->query('cotizacion', 'A1'))
-        ) ?? $cotizaciones->first();
+        $cotizaciones = OfertasEconomicas::registradas();
+        $seleccionada = OfertasEconomicas::seleccionar($request, $cotizaciones);
+        if (! $seleccionada) {
+            return OfertasEconomicas::sinSeleccion($request);
+        }
 
         $tablas = $this->depreciar(
             $seleccionada->inversion,

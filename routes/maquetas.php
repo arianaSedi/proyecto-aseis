@@ -1,5 +1,8 @@
 <?php
 
+use App\Services\FlujosAnuales;
+use App\Support\OfertasEconomicas;
+use App\Support\ReglasEconomicas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
@@ -48,24 +51,24 @@ $bloqueA = function (): Collection {
 
 Route::prefix('maqueta')->name('maqueta.')->group(function () use ($bloqueA) {
     Route::get('/alternativas', fn () => view('alternativas.index', ['alternativas' => $bloqueA()]))
-        ->name('alternativas');
+        ->can('alternativas.ver')->can('cotizaciones.ver')->name('alternativas');
 
     Route::get('/alternativas/nueva', fn () => view('alternativas.form', ['alternativa' => null]))
-        ->name('alternativas.nueva');
+        ->can('alternativas.crear')->name('alternativas.nueva');
 
     Route::get('/alternativas/{codigo}', function (string $codigo) use ($bloqueA) {
         $alternativa = $bloqueA()->firstWhere('codigo', strtoupper($codigo));
         abort_unless($alternativa, 404);
 
         return view('alternativas.show', ['alternativa' => $alternativa]);
-    })->name('alternativas.ver');
+    })->can('alternativas.ver')->can('cotizaciones.ver')->name('alternativas.ver');
 
     Route::get('/alternativas/{codigo}/editar', function (string $codigo) use ($bloqueA) {
         $alternativa = $bloqueA()->firstWhere('codigo', strtoupper($codigo));
         abort_unless($alternativa, 404);
 
         return view('alternativas.form', ['alternativa' => $alternativa]);
-    })->name('alternativas.editar');
+    })->can('alternativas.editar')->name('alternativas.editar');
 });
 
 
@@ -74,58 +77,12 @@ Route::prefix('maqueta')->name('maqueta.')->group(function () use ($bloqueA) {
 | de cada cotización con los supuestos de su alternativa.
 | Cuando Miriam tenga su controlador de evaluación, esto se borra.
 */
-$evaluar = function (float $inversion, int $n, float $salvamento, float $ingresos, float $costos, float $tmar): array {
-    $fne = $ingresos - $costos;
-    $flujos = [0 => -$inversion];
-    for ($t = 1; $t <= $n; $t++) {
-        $flujos[$t] = $fne + ($t === $n ? $salvamento : 0);
-    }
+Route::get('/maqueta/evaluacion', function (Request $request) use ($bloqueA) {
+    $parametros = ReglasEconomicas::validar($request, ['tmar' => 'nullable|numeric|decimal:0,4|min:0|max:1000']);
+    $tmar = (float) ($parametros['tmar'] ?? 10) / 100;
 
-    $van = function (float $tasa) use ($flujos): float {
-        $total = 0.0;
-        foreach ($flujos as $t => $f) {
-            $total += $f / (1 + $tasa) ** $t;
-        }
-        return $total;
-    };
-
-    $pa = $tmar == 0.0 ? $n : ((1 + $tmar) ** $n - 1) / ($tmar * (1 + $tmar) ** $n);
-    $pf = 1 / (1 + $tmar) ** $n;
-    $vpn = $van($tmar);
-
-    // TIR por bisección (null si el flujo no cambia de signo)
-    $tir = null;
-    $a = -0.99;
-    $b = 10.0;
-    if ($van($a) * $van($b) < 0) {
-        for ($k = 0; $k < 200; $k++) {
-            $m = ($a + $b) / 2;
-            if ($van($a) * $van($m) <= 0) {
-                $b = $m;
-            } else {
-                $a = $m;
-            }
-        }
-        $tir = ($a + $b) / 2;
-    }
-
-    $vpCostos = $inversion - $salvamento * $pf + $costos * $pa;
-
-    return [
-        'flujos' => $flujos,
-        'vpn' => $vpn,
-        'caue' => -$vpn / $pa,
-        'tir' => $tir,
-        'bc' => $vpCostos > 0 ? ($ingresos * $pa) / $vpCostos : null,
-        'recuperacion' => $fne > 0 ? $inversion / $fne : null,
-    ];
-};
-
-Route::get('/maqueta/evaluacion', function (Request $request) use ($bloqueA, $evaluar) {
-    $tmar = max((float) $request->query('tmar', 10), 0) / 100;
-
-    $resultados = $bloqueA()->flatMap(function ($alternativa) use ($tmar, $evaluar) {
-        return $alternativa->cotizaciones->map(function ($c) use ($alternativa, $tmar, $evaluar) {
+    $resultados = $bloqueA()->flatMap(function ($alternativa) use ($tmar) {
+        return $alternativa->cotizaciones->map(function ($c) use ($alternativa, $tmar) {
             $salvamento = $c->monto * $alternativa->porcentaje_salvamento / 100;
 
             return (object) ([
@@ -138,16 +95,17 @@ Route::get('/maqueta/evaluacion', function (Request $request) use ($bloqueA, $ev
                 'vida_util' => $alternativa->vida_util,
                 'costos_anuales' => $alternativa->costos_anuales,
                 'ingresos_anuales' => $alternativa->ingresos_anuales,
-            ] + $evaluar($c->monto, $alternativa->vida_util, $salvamento, $alternativa->ingresos_anuales, $alternativa->costos_anuales, $tmar));
+            ] + FlujosAnuales::evaluar($c->monto, $alternativa->vida_util, $salvamento, $alternativa->ingresos_anuales, $alternativa->costos_anuales, $tmar));
         });
     })->values();
 
     return view('evaluacion.index', [
         'tmar' => $tmar,
-        'fuenteTmar' => 'Valor de prueba; pendiente de confirmar con la ASEIS o el docente',
+        'fuenteTmar' => $request->filled('tmar') ? 'Introducida por el usuario' : 'Predeterminada de la maqueta',
         'resultados' => $resultados,
     ]);
-})->name('maqueta.evaluacion');
+})->middleware(['can:alternativas.ver', 'can:cotizaciones.ver', 'can:evaluacion.ver', 'can:evaluacion.calcular'])
+    ->name('maqueta.evaluacion');
 
 
 $depreciar = function (float $costo, float $salvamento, int $n): array {
@@ -175,6 +133,7 @@ $depreciar = function (float $costo, float $salvamento, int $n): array {
 
 Route::get('/maqueta/depreciacion', function (Request $request) use ($bloqueA, $depreciar) {
     $cotizaciones = $bloqueA()->flatMap(fn ($a) => $a->cotizaciones->map(fn ($c) => (object) [
+        'alternativa' => $a->codigo,
         'codigo' => $c->codigo,
         'nombre' => $c->descripcion,
         'proveedor' => $c->proveedor,
@@ -183,12 +142,15 @@ Route::get('/maqueta/depreciacion', function (Request $request) use ($bloqueA, $
         'vida_util' => $a->vida_util,
     ]))->values();
 
-    $seleccionada = $cotizaciones->firstWhere('codigo', strtoupper($request->query('cotizacion', 'A1')))
-        ?? $cotizaciones->first();
+    $seleccionada = OfertasEconomicas::seleccionar($request, $cotizaciones);
+    if (! $seleccionada) {
+        return OfertasEconomicas::sinSeleccion($request);
+    }
 
     return view('depreciacion.index', [
         'cotizaciones' => $cotizaciones,
         'seleccionada' => $seleccionada,
         'tablas' => $depreciar($seleccionada->inversion, $seleccionada->salvamento, $seleccionada->vida_util),
     ]);
-})->name('maqueta.depreciacion');
+})->middleware(['can:alternativas.ver', 'can:cotizaciones.ver', 'can:depreciacion.ver', 'can:depreciacion.calcular'])
+    ->name('maqueta.depreciacion');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
+use App\Support\ReglasEconomicas;
 use Illuminate\Http\Request;
 
 class MatematicaFinancieraController extends Controller
@@ -18,12 +19,12 @@ class MatematicaFinancieraController extends Controller
             'efectiva', 'nominal', 'equivalente'
         ]);
 
-        $request->validate([
+        $datos = ReglasEconomicas::validar($request, [
             'operacion' => 'required|in:simple,compuesto,presente,futuro,efectiva,pa,fa,ap,af,nominal,equivalente',
             'capital' => $esConversion
-                ? 'nullable|numeric|min:0'
-                : 'required|numeric|min:0',
-            'tasa' => 'required|numeric|min:0|max:1000',
+                ? 'nullable|'.ReglasEconomicas::IMPORTE
+                : 'required|'.ReglasEconomicas::IMPORTE,
+            'tasa' => 'required|numeric|decimal:0,4|min:0|max:1000',
             'periodos' => $request->operacion === 'equivalente'
                 ? 'nullable|integer|min:1|max:1000'
                 : 'required|integer|min:1|max:1000',
@@ -128,12 +129,16 @@ class MatematicaFinancieraController extends Controller
                 break;
         }
 
+        if (! is_finite($resultado)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['periodos' => 'El resultado supera el rango de cálculo. Revisa la tasa y los períodos.']);
+        }
+
         return view('economia.matematica', [
             'resultado' => $resultado,
             'formula' => $formula,
             'concepto' => $concepto,
             'unidad' => $unidad,
-            'datos' => $request->all(),
+            'datos' => $datos,
         ]);
     }
 }

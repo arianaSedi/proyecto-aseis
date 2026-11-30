@@ -25,7 +25,7 @@
 
     <div class="mb-6 flex flex-wrap gap-2">
         @foreach ($cotizaciones as $c)
-            <a href="{{ url()->current() }}?cotizacion={{ $c->codigo }}"
+            <a href="{{ request()->fullUrlWithQuery(['cotizacion' => $c->codigo]) }}"
                class="rounded px-4 py-2 text-sm font-medium {{ $c->codigo === $seleccionada->codigo ? 'bg-petroleo-700 text-white' : 'bg-white text-slate-700 shadow hover:bg-fondo-100' }}">
                 {{ $c->codigo }}
             </a>
@@ -34,7 +34,7 @@
 
     <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-2xl bg-white p-5 shadow sm:col-span-2 lg:col-span-1">
-            <p class="text-xs uppercase tracking-wide text-slate-500">Activo</p>
+            <p class="text-xs uppercase tracking-wide text-slate-500">Alternativa {{ $seleccionada->alternativa }} · Cotización</p>
             <p class="mt-1 font-semibold">{{ $seleccionada->codigo }} · {{ $seleccionada->nombre }}</p>
             <p class="text-xs text-slate-500">{{ $seleccionada->proveedor }}</p>
         </div>

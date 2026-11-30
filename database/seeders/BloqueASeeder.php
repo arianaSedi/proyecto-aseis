@@ -14,7 +14,7 @@ class BloqueASeeder extends Seeder
         DB::transaction(function () {
 
             // ALTERNATIVA A
-            $alternativaA = Alternativa::updateOrCreate(
+            $alternativaA = Alternativa::firstOrCreate(
                 ['codigo' => 'A'],
                 [
                     'nombre' => 'Prensa térmica para camisas con DTF',
@@ -27,7 +27,7 @@ class BloqueASeeder extends Seeder
             );
 
             // COTIZACIÓN A1
-            Cotizacion::updateOrCreate(
+            Cotizacion::firstOrCreate(
                 ['codigo' => 'A1'],
                 [
                     'alternativa_id' => $alternativaA->id,
@@ -41,7 +41,7 @@ class BloqueASeeder extends Seeder
             );
 
             // COTIZACIÓN A2
-            Cotizacion::updateOrCreate(
+            Cotizacion::firstOrCreate(
                 ['codigo' => 'A2'],
                 [
                     'alternativa_id' => $alternativaA->id,
@@ -55,7 +55,7 @@ class BloqueASeeder extends Seeder
             );
 
             // ALTERNATIVA B
-            $alternativaB = Alternativa::updateOrCreate(
+            $alternativaB = Alternativa::firstOrCreate(
                 ['codigo' => 'B'],
                 [
                     'nombre' => 'Equipo para sublimación multiproducto',
@@ -68,7 +68,7 @@ class BloqueASeeder extends Seeder
             );
 
             // COTIZACIÓN B1
-            Cotizacion::updateOrCreate(
+            Cotizacion::firstOrCreate(
                 ['codigo' => 'B1'],
                 [
                     'alternativa_id' => $alternativaB->id,
@@ -82,7 +82,7 @@ class BloqueASeeder extends Seeder
             );
 
             // COTIZACIÓN B2
-            Cotizacion::updateOrCreate(
+            Cotizacion::firstOrCreate(
                 ['codigo' => 'B2'],
                 [
                     'alternativa_id' => $alternativaB->id,
