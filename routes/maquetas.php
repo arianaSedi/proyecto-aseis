@@ -1,6 +1,8 @@
 <?php
 
+use App\Services\FlujosAnuales;
 use App\Support\OfertasEconomicas;
+use App\Support\ReglasEconomicas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
@@ -75,59 +77,12 @@ Route::prefix('maqueta')->name('maqueta.')->group(function () use ($bloqueA) {
 | de cada cotización con los supuestos de su alternativa.
 | Cuando Miriam tenga su controlador de evaluación, esto se borra.
 */
-$evaluar = function (float $inversion, int $n, float $salvamento, float $ingresos, float $costos, float $tmar): array {
-    $fne = $ingresos - $costos;
-    $flujos = [0 => -$inversion];
-    for ($t = 1; $t <= $n; $t++) {
-        $flujos[$t] = $fne + ($t === $n ? $salvamento : 0);
-    }
+Route::get('/maqueta/evaluacion', function (Request $request) use ($bloqueA) {
+    $parametros = ReglasEconomicas::validar($request, ['tmar' => 'nullable|numeric|decimal:0,4|min:0|max:1000']);
+    $tmar = (float) ($parametros['tmar'] ?? 10) / 100;
 
-    $van = function (float $tasa) use ($flujos): float {
-        $total = 0.0;
-        foreach ($flujos as $t => $f) {
-            $total += $f / (1 + $tasa) ** $t;
-        }
-        return $total;
-    };
-
-    $pa = $tmar == 0.0 ? $n : ((1 + $tmar) ** $n - 1) / ($tmar * (1 + $tmar) ** $n);
-    $pf = 1 / (1 + $tmar) ** $n;
-    $vpn = $van($tmar);
-
-    // TIR por bisección (null si el flujo no cambia de signo)
-    $tir = null;
-    $a = -0.99;
-    $b = 10.0;
-    if ($van($a) * $van($b) < 0) {
-        for ($k = 0; $k < 200; $k++) {
-            $m = ($a + $b) / 2;
-            if ($van($a) * $van($m) <= 0) {
-                $b = $m;
-            } else {
-                $a = $m;
-            }
-        }
-        $tir = ($a + $b) / 2;
-    }
-
-    $vpCostos = $inversion - $salvamento * $pf + $costos * $pa;
-
-    return [
-        'flujos' => $flujos,
-        'vpn' => $vpn,
-        'caue' => -$vpn / $pa,
-        'tir' => $tir,
-        'bc' => $vpCostos > 0 ? ($ingresos * $pa) / $vpCostos : null,
-        'recuperacion' => $fne > 0 ? $inversion / $fne : null,
-    ];
-};
-
-Route::get('/maqueta/evaluacion', function (Request $request) use ($bloqueA, $evaluar) {
-    $request->validate(['tmar' => 'sometimes|required|numeric|decimal:0,4|min:0|max:1000']);
-    $tmar = (float) $request->query('tmar', 10) / 100;
-
-    $resultados = $bloqueA()->flatMap(function ($alternativa) use ($tmar, $evaluar) {
-        return $alternativa->cotizaciones->map(function ($c) use ($alternativa, $tmar, $evaluar) {
+    $resultados = $bloqueA()->flatMap(function ($alternativa) use ($tmar) {
+        return $alternativa->cotizaciones->map(function ($c) use ($alternativa, $tmar) {
             $salvamento = $c->monto * $alternativa->porcentaje_salvamento / 100;
 
             return (object) ([
@@ -140,7 +95,7 @@ Route::get('/maqueta/evaluacion', function (Request $request) use ($bloqueA, $ev
                 'vida_util' => $alternativa->vida_util,
                 'costos_anuales' => $alternativa->costos_anuales,
                 'ingresos_anuales' => $alternativa->ingresos_anuales,
-            ] + $evaluar($c->monto, $alternativa->vida_util, $salvamento, $alternativa->ingresos_anuales, $alternativa->costos_anuales, $tmar));
+            ] + FlujosAnuales::evaluar($c->monto, $alternativa->vida_util, $salvamento, $alternativa->ingresos_anuales, $alternativa->costos_anuales, $tmar));
         });
     })->values();
 

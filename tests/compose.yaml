@@ -21,6 +21,7 @@ services:
     pull_policy: never
     volumes:
       - ../:/var/www/html
+      - ../Servidor Aseis/apache/evidencias.ini:/usr/local/etc/php/conf.d/evidencias.ini:ro
     environment:
       APP_ENV: testing
       DB_CONNECTION: mysql

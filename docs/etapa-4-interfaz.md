@@ -1,5 +1,7 @@
 # ASEIS · Interfaz Blade y permisos efectivos
 
+Este documento describe la etapa 4. La portada y los cálculos vigentes se describen en la [verificación económica local](verificacion-economica.md).
+
 La portada conserva la presentación de ASEIS y el objetivo de la inversión. Los proveedores, equipos, precios, cantidades e indicadores históricos del Bloque A se muestran con los dos permisos de consulta de ofertas. Los importes mínimo y máximo son precios de cotización y enlazan a Alternativas. La portada los identifica como referencias del Bloque A. Los resultados calculados se consultan en el módulo económico correspondiente.
 
 ## Pantallas corregidas

@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
 use App\Services\FlujosAnuales;
-use App\Support\ReglasEconomicas;
 use App\Support\OfertasEconomicas;
+use App\Support\ReglasEconomicas;
 use Illuminate\Http\Request;
 
 class ImpuestosController extends Controller

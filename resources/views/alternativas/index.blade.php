@@ -34,6 +34,7 @@
         @forelse ($alternativas as $a)
             @php
                 $total = $a->cotizaciones->count();
+                $proveedores = $a->cotizaciones->unique(fn ($c) => mb_strtolower(trim($c->proveedor)))->count();
                 $minimo = $a->cotizaciones->min('monto');
                 $maximo = $a->cotizaciones->max('monto');
             @endphp
@@ -44,7 +45,11 @@
                         <p class="text-sm font-semibold text-slate-500">Alternativa {{ $a->codigo }}</p>
                         <h2 class="text-lg font-semibold">{{ $a->nombre }}</h2>
                     </div>
-                    <x-insignia :color="$total >= 2 ? 'verde' : 'ambar'">{{ $total }}/2 cotizaciones</x-insignia>
+                    @if (($proveedor ?? '') !== '')
+                        <x-insignia>{{ $total }} coincidencias</x-insignia>
+                    @else
+                        <x-insignia :color="$proveedores >= 2 ? 'verde' : 'ambar'">{{ $total }} cotizaciones · {{ $proveedores }} proveedores</x-insignia>
+                    @endif
                 </div>
 
                 <p class="mt-2 text-sm text-slate-600">{{ $a->descripcion }}</p>

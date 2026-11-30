@@ -10,13 +10,13 @@ use Illuminate\Validation\ValidationException;
 class ReglasEconomicas
 {
     public const IMPORTE = 'numeric|decimal:0,2|min:0|max:999999999999.99';
-    public const PRECIO = 'numeric|decimal:0,2|min:0.01|max:999999999999.99';
+    public const PRECIO = ['numeric', 'decimal:0,2', 'min:0.01', 'max:999999999999.99'];
 
     public static function conCodigoUnico(Closure $guardar): mixed
     {
         try {
             return $guardar();
-        } catch (UniqueConstraintViolationException $error) {
+        } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['codigo' => 'Ya existe un registro con ese código.']);
         }
     }
@@ -39,10 +39,14 @@ class ReglasEconomicas
             'string' => 'Introduce texto en :attribute.',
             'integer' => 'Introduce un número entero en :attribute.',
             'numeric' => 'Introduce un número en :attribute.',
-            'decimal' => 'Decimales permitidos en :attribute: :decimal.',
-            'min.numeric' => 'El mínimo para :attribute es :min.',
-            'max.numeric' => 'El máximo para :attribute es :max.',
-            'max.string' => 'El campo :attribute admite hasta :max caracteres.',
+            'decimal' => 'Usa el intervalo de decimales :decimal para :attribute.',
+            'min' => 'El mínimo para :attribute es :min.',
+            'max' => [
+                'numeric' => 'El máximo para :attribute es :max.',
+                'string' => 'El campo :attribute admite hasta :max caracteres.',
+                'file' => 'La evidencia admite hasta 10 MB.',
+                'array' => 'Introduce un valor válido para :attribute.',
+            ],
             'unique' => 'Ya existe un registro con ese código.',
             'in' => 'Selecciona una opción válida para :attribute.',
             'after_or_equal' => 'La fecha debe ser igual o posterior a :date.',
@@ -51,7 +55,6 @@ class ReglasEconomicas
             'uploaded' => 'No se pudo recibir la evidencia. Comprueba su tamaño.',
             'mimes' => 'Adjunta un PDF o una imagen JPG, PNG o WebP.',
             'extensions' => 'Usa una extensión PDF, JPG, JPEG, PNG o WebP.',
-            'max.file' => 'La evidencia admite hasta 10 MB.',
         ], [
             'codigo' => 'código', 'descripcion' => 'descripción', 'vida_util' => 'vida útil',
             'porcentaje_salvamento' => 'porcentaje de salvamento', 'costos_anuales' => 'costos anuales',

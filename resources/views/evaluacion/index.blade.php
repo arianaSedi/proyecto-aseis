@@ -22,6 +22,10 @@
             <p class="mt-1 text-xs text-slate-500">Fuente de la TMAR: {{ $fuenteTmar ?? 'sin fuente' }}</p>
         </div>
         <form method="GET" action="{{ url()->current() }}" class="flex items-end gap-2">
+            @if ($filtrada ?? false)
+                <input type="hidden" name="cotizacion" value="{{ $mejor->codigo }}">
+                <x-boton variante="secundario" :href="route('economia.evaluacion', request()->only('tmar'))">Comparar todas</x-boton>
+            @endif
             <label class="text-sm">
                 <span class="mb-1 block text-slate-600">TMAR (%)</span>
                 <input type="number" name="tmar" step="0.0001" min="0" max="1000" value="{{ round($tmar * 100, 4) }}"
@@ -37,7 +41,9 @@
         </x-tarjeta>
     @else
     
-        @if (! $vidasIguales)
+        @if ($filtrada ?? false)
+            <p class="mb-6">Evaluación individual de la cotización {{ $mejor->codigo }}.</p>
+        @elseif (! $vidasIguales)
             <p class="mb-6">Las vidas útiles difieren. Acuerden un horizonte común antes de escoger una inversión por su VPN.</p>
         @elseif ($mejor->vpn >= 0)
             <div class="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">

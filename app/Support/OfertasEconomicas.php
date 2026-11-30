@@ -35,7 +35,7 @@ class OfertasEconomicas
             return $ofertas->first();
         }
 
-        $codigo = $request->input('cotizacion');
+        $codigo = $request->query('cotizacion');
         if (! is_string($codigo) || $codigo === '') {
             return null;
         }

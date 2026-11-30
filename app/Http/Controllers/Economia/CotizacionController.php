@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
-use App\Support\ReglasEconomicas;
 use App\Models\Alternativa;
 use App\Models\Cotizacion;
 use App\Services\Historial;
 use App\Support\NavegacionEconomica;
+use App\Support\ReglasEconomicas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -51,7 +51,7 @@ class CotizacionController extends Controller
             'codigo' => [...$requerido, 'string', 'max:20', $codigoUnico],
             'proveedor' => [...$requerido, 'string', 'max:255'],
             'descripcion' => [...$requerido, ...ReglasEconomicas::texto()],
-            'monto' => [...$requerido, ...explode('|', ReglasEconomicas::PRECIO)],
+            'monto' => [...$requerido, ...ReglasEconomicas::PRECIO],
             'tipo_fuente' => [...$requerido, Rule::in(array_keys(Cotizacion::TIPOS_FUENTE))],
             'fecha' => 'nullable|date_format:Y-m-d|after_or_equal:1000-01-01',
             'condicion' => ['nullable', ...ReglasEconomicas::texto()],
@@ -62,7 +62,7 @@ class CotizacionController extends Controller
         if ($request->hasFile('archivo')) {
             $datos['archivo'] = $request->file('archivo')->store('evidencias/cotizaciones', 'local');
             if ($datos['archivo'] === false) {
-                throw new \RuntimeException('No se pudo guardar la evidencia.');
+                throw \Illuminate\Validation\ValidationException::withMessages(['archivo' => 'No se pudo guardar la evidencia. Vuelve a intentar la carga.']);
             }
         }
 
@@ -70,6 +70,9 @@ class CotizacionController extends Controller
             $anterior = ReglasEconomicas::conCodigoUnico(fn () => DB::transaction(function () use ($cotizacion, $datos) {
                 if ($cotizacion->exists) {
                     $cotizacion = Cotizacion::lockForUpdate()->findOrFail($cotizacion->id);
+                }
+                if (! $cotizacion->exists && ! Alternativa::whereKey($cotizacion->alternativa_id)->sharedLock()->first()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['alternativa' => 'La alternativa ya no existe.']);
                 }
                 $anterior = $cotizacion->archivo;
                 $cotizacion->fill($datos);
@@ -89,7 +92,7 @@ class CotizacionController extends Controller
         }
 
         if ($anterior && isset($datos['archivo']) && $anterior !== $datos['archivo']) {
-            Cotizacion::discoDeEvidencia($anterior)->delete($anterior);
+            Cotizacion::eliminarEvidenciaSinUso($anterior);
         }
     }
 
@@ -114,7 +117,7 @@ class CotizacionController extends Controller
         });
 
         if ($archivo) {
-            Cotizacion::discoDeEvidencia($archivo)->delete($archivo);
+            Cotizacion::eliminarEvidenciaSinUso($archivo);
         }
 
         return redirect(NavegacionEconomica::volverAAlternativas($alternativaId))

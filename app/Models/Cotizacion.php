@@ -53,6 +53,13 @@ class Cotizacion extends Model
             : null;
     }
 
+    public static function eliminarEvidenciaSinUso(string $archivo): void
+    {
+        if (! self::where('archivo', $archivo)->exists()) {
+            self::discoDeEvidencia($archivo)->delete($archivo);
+        }
+    }
+
     public static function discoDeEvidencia(string $archivo): FilesystemAdapter
     {
         $privado = Storage::disk('local');

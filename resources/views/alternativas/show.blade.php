@@ -9,6 +9,7 @@
         $eliminarCotizacion = ! $maqueta && Gate::allows('cotizaciones.eliminar');
         $cotizaciones = $alternativa->cotizaciones;
         $total = $cotizaciones->count();
+        $proveedores = $cotizaciones->unique(fn ($c) => mb_strtolower(trim($c->proveedor)))->count();
     @endphp
 
     {{-- Encabezado --}}
@@ -48,9 +49,9 @@
         <div class="mb-4 flex items-center justify-between gap-4">
             <div>
                 <h2 class="text-lg font-semibold">Cotizaciones y evidencias</h2>
-                <p class="text-sm text-slate-500">El enunciado exige al menos dos fuentes por dato y mostrar la fuente junto al resultado.</p>
+                <p class="text-sm text-slate-500">La guía pide comparar al menos dos proveedores distintos.</p>
             </div>
-            <x-insignia :color="$total >= 2 ? 'verde' : 'ambar'">{{ $total }}/2 cotizaciones</x-insignia>
+            <x-insignia :color="$proveedores >= 2 ? 'verde' : 'ambar'">{{ $total }} cotizaciones · {{ $proveedores }} proveedores</x-insignia>
         </div>
 
         <div class="overflow-x-auto">
@@ -70,7 +71,12 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($cotizaciones as $c)
                         <tr class="align-top">
-                            <td class="px-3 py-3 font-semibold">{{ $c->codigo }}</td>
+                            <td class="px-3 py-3 font-semibold">
+                                {{ $c->codigo }}
+                                @if (! $maqueta && Gate::check(['evaluacion.ver', 'evaluacion.calcular']))
+                                    <a class="block text-sm underline" href="{{ route('economia.evaluacion', ['cotizacion' => $c->codigo]) }}">Evaluar</a>
+                                @endif
+                            </td>
                             <td class="px-3 py-3">
                                 <p class="font-medium">{{ $c->proveedor }}</p>
                                 <p class="text-slate-600">{{ $c->descripcion }}</p>
@@ -124,10 +130,14 @@
                 $maximo = $cotizaciones->sortByDesc('monto')->first();
             @endphp
             <p class="mt-4 rounded bg-fondo-100 p-3 text-sm">
+                @if ($minimo->monto == $maximo->monto)
+                    Todas las cotizaciones tienen el mismo monto de <strong>${{ number_format($minimo->monto, 2) }}</strong>.
+                @else
                 La cotización <strong>{{ $minimo->codigo }}</strong> cuesta
                 <strong>${{ number_format($maximo->monto - $minimo->monto, 2) }}</strong> menos que
                 <strong>{{ $maximo->codigo }}</strong>. La diferencia de precio por sí sola no determina cuál conviene:
                 revisen garantía, accesorios y vigencia.
+                @endif
             </p>
         @endif
     </x-tarjeta>

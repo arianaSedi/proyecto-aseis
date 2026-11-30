@@ -87,6 +87,8 @@ class EconomiaVerificableTest extends TestCase
             $this->get($url.'?cotizacion=segunda', ['Accept' => 'text/html'])
                 ->assertOk()->assertSee('Alternativa ALT')->assertSee('SEGUNDA')->assertSee('$240.12');
         }
+        $this->get(route('economia.reemplazo', ['tmar' => -1]), ['Accept' => 'text/html'])
+            ->assertUnprocessable()->assertSee('El mínimo para TMAR')->assertDontSee('CAUE mínimo');
         $this->alternativa->cotizaciones()->create($this->datos('01'));
         $this->getJson(route('economia.impuestos', ['cotizacion' => '1']))
             ->assertUnprocessable()->assertJsonPath('seleccionada', null);
@@ -103,6 +105,11 @@ class EconomiaVerificableTest extends TestCase
         $this->assertEqualsWithDelta(0.10, $r->tir, 1e-9);
         $this->assertEqualsWithDelta(1.0, $r->bc, 1e-9);
         $this->assertEqualsWithDelta(0.0, $r->caue, 1e-9);
+        $detalle = $this->get(route('alternativas.show', $this->alternativa));
+        $enlace = route('economia.evaluacion', ['cotizacion' => 'FLUJO']);
+        $detalle->assertSee($enlace);
+        $this->get($enlace)->assertOk()->assertSee('Evaluación individual de la cotización FLUJO');
+        $this->get(route('economia.evaluacion', ['cotizacion' => 'FALTA']))->assertUnprocessable();
         $cero = $this->get(route('economia.evaluacion', ['tmar' => '0']))->assertSee('Introducida por el usuario');
         $this->assertEquals(10, $cero->viewData('resultados')->sole()->vpn);
         $this->getJson(route('economia.impuestos', ['impuesto' => 20, 'tmar' => 0]))
@@ -138,6 +145,9 @@ class EconomiaVerificableTest extends TestCase
         $this->put(route('alternativas.update', $this->alternativa), array_replace($a, ['ingresos_anuales' => '111.11']))
             ->assertSessionHasNoErrors();
         $this->assertDatabaseHas('historial', ['registro_id' => $this->alternativa->id, 'campo' => 'ingresos_anuales', 'anterior' => '110.00', 'nuevo' => '111.11']);
+        $segunda = Alternativa::create(array_replace($a, ['codigo' => 'OTRA']));
+        $this->putJson(route('alternativas.update', $segunda), $a)->assertUnprocessable()->assertJsonValidationErrors('codigo');
+        $this->assertSame('OTRA', $segunda->fresh()->codigo);
         $this->assertSame('100.00', $c->fresh()->monto);
     }
 
@@ -151,6 +161,9 @@ class EconomiaVerificableTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('archivo');
         $this->patchJson($url, ['archivo' => UploadedFile::fake()->create('grande.pdf', 10241, 'application/pdf')])
             ->assertUnprocessable()->assertJsonValidationErrors('archivo');
+
+        $this->call('POST', $url, [], [], [], ['CONTENT_LENGTH' => '67108864', 'HTTP_ACCEPT' => 'application/json'])
+            ->assertStatus(413)->assertJsonPath('message', 'La carga supera el tamaño permitido. Adjunta una evidencia de hasta 10 MB.');
 
         Cotizacion::saving(function () {
             throw ValidationException::withMessages(['monto' => 'Fallo simulado al guardar.']);
@@ -178,6 +191,19 @@ class EconomiaVerificableTest extends TestCase
         $permiso = Permiso::where('codigo', 'roles.ver')->sole();
         $this->deleteJson("/admin/roles/{$admin->id}/permisos/{$permiso->id}")->assertUnprocessable();
         $this->assertEquals(2, $historial->count());
+    }
+
+    public function test_instalacion_existente_recibe_historial_sin_restablecer_permisos_retirados(): void
+    {
+        Permiso::where('codigo', 'historial.ver')->sole()->delete();
+        $migracion = require database_path('migrations/2026_11_30_000001_create_historial_table.php');
+        $migracion->up();
+        $permiso = Permiso::where('codigo', 'historial.ver')->sole();
+        $this->assertSame(['administrador'], $permiso->roles()->pluck('codigo')->all());
+        $this->assertTrue($this->actor->can('historial.ver'));
+        $permiso->roles()->detach();
+        $migracion->up();
+        $this->assertFalse($this->actor->can('historial.ver'));
     }
 
     public function test_mysql_rechaza_valores_fuera_de_rango_incluso_sin_formulario(): void

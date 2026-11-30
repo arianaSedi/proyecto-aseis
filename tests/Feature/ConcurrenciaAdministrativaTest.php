@@ -73,6 +73,8 @@ class ConcurrenciaAdministrativaTest extends TestCase
             foreach ($procesos as $proceso) {
                 $proceso->stop();
             }
+            DB::table('historial')->whereIn('actor_id', $usuarios)->where('entidad', 'users')
+                ->whereIn('registro_id', $usuarios)->where('campo', 'Rol '.$rol->codigo)->delete();
             User::destroy($usuarios);
             $rol->delete();
             Permiso::destroy($permisosNuevos);

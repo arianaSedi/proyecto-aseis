@@ -1,6 +1,6 @@
 @extends('layouts.sistema')
 
-@section('titulo', 'Selección de cotización')
+@section('titulo', $titulo ?? 'Selección de cotización')
 
 @section('contenido')
     <x-tarjeta>

@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
-use App\Support\ReglasEconomicas;
 use App\Models\Alternativa;
 use App\Models\Cotizacion;
 use App\Services\Historial;
 use App\Support\NavegacionEconomica;
+use App\Support\ReglasEconomicas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -83,7 +83,7 @@ class AlternativaController extends Controller
         });
 
         foreach ($archivos as $archivo) {
-            Cotizacion::discoDeEvidencia($archivo)->delete($archivo);
+            Cotizacion::eliminarEvidenciaSinUso($archivo);
         }
 
         return redirect(NavegacionEconomica::volverAAlternativas())

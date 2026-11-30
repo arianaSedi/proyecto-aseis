@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
-use App\Support\ReglasEconomicas;
 use App\Support\OfertasEconomicas;
+use App\Support\ReglasEconomicas;
 use Illuminate\Http\Request;
 
 class ReemplazoController extends Controller

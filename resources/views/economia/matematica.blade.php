@@ -64,21 +64,21 @@
             <label id="campoCapital" class="block text-sm">
                 <span id="labelCapital" class="mb-1 block text-slate-600">Capital ($)</span>
                 <input type="number" name="capital" id="capital" step="0.01" min="0" max="999999999999.99"
-                       value="{{ old('capital', $datos['capital'] ?? '') }}"
+                       value="{{ is_scalar($valor = old('capital', $datos['capital'] ?? '')) ? $valor : '' }}"
                        class="w-full rounded border border-fondo-300 px-3 py-2">
             </label>
 
             <label class="block text-sm">
                 <span id="labelTasa" class="mb-1 block text-slate-600">Tasa de interés por período (%)</span>
                 <input type="number" name="tasa" id="tasa" step="0.0001" min="0" max="1000" required
-                       value="{{ old('tasa', $datos['tasa'] ?? '') }}"
+                       value="{{ is_scalar($valor = old('tasa', $datos['tasa'] ?? '')) ? $valor : '' }}"
                        class="w-full rounded border border-fondo-300 px-3 py-2">
             </label>
 
             <label class="block text-sm">
                 <span id="labelPeriodos" class="mb-1 block text-slate-600">Número de períodos</span>
                 <input type="number" name="periodos" id="periodos" min="1" max="1000" required
-                       value="{{ old('periodos', $datos['periodos'] ?? '') }}"
+                       value="{{ is_scalar($valor = old('periodos', $datos['periodos'] ?? '')) ? $valor : '' }}"
                        class="w-full rounded border border-fondo-300 px-3 py-2">
             </label>
 
