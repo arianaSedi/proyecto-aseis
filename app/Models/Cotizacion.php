@@ -9,6 +9,15 @@ use Illuminate\Support\Facades\Storage;
 
 class Cotizacion extends Model
 {
+    public const TIPOS_FUENTE = [
+        'cotizacion' => 'Cotización formal',
+        'factura' => 'Factura',
+        'captura' => 'Captura o foto',
+        'catalogo' => 'Catálogo o precio publicado',
+        'entrevista' => 'Entrevista',
+        'estimacion' => 'Estimación',
+    ];
+
     protected $table = 'cotizaciones';
 
     protected $fillable = [

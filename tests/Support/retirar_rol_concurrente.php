@@ -11,7 +11,7 @@ require dirname(__DIR__, 2).'/vendor/autoload.php';
 $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
 $app->make(ConsoleKernel::class)->bootstrap();
 $conexion = DB::connection();
-if (! $app->environment('testing') || $conexion->getDriverName() !== 'mysql' || $conexion->getDatabaseName() !== 'aseis_rbac_testing') {
+if (! $app->environment('testing') || $conexion->getDriverName() !== 'mysql' || $conexion->getDatabaseName() !== 'aseis_rbac_testing' || $conexion->scalar('SELECT DATABASE()') !== 'aseis_rbac_testing') {
     exit(2);
 }
 [, $usuario, $rol] = $argv;

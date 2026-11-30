@@ -14,6 +14,7 @@ class Permiso extends Model
     ];
 
     public const CATALOGO = [
+        'historial.ver' => 'Consultar el historial de cambios',
         'alternativas.ver' => 'Consultar alternativas',
         'alternativas.crear' => 'Crear alternativas',
         'alternativas.editar' => 'Editar alternativas',

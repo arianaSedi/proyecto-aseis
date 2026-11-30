@@ -16,27 +16,12 @@
             'depreciacion' => 'M3 7l6 6 4-4 8 8M21 11v6h-6',
             'impuestos' => 'M19 5L5 19M7 7h.01M17 17h.01',
             'reemplazo' => 'M4 4v6h6M20 20v-6h-6M5.5 15a7 7 0 0 0 12 2.5M18.5 9a7 7 0 0 0-12-2.5',
-            'contable' => 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h3',
-            'costos' => 'M3 12l9-9h9v9l-9 9zM16 8h.01',
         ];
-
-        $secciones = [
-            'General' => [
-                ['Inicio', 'inicio', 'inicio', null, 'inicio'],
-            ],
-            'Ingeniería económica' => [
-                ['Matemática financiera', 'economia.matematica', 'economia.matematica*', null, 'matematica'],
-                ['Alternativas', 'alternativas.index', 'alternativas.*', 'maqueta.alternativas', 'alternativas'],
-                ['Evaluación económica', 'economia.evaluacion', 'economia.evaluacion*', 'maqueta.evaluacion', 'evaluacion'],
-                ['Depreciación', 'economia.depreciacion', 'economia.depreciacion*', 'maqueta.depreciacion', 'depreciacion'],
-                ['Después de impuestos', 'economia.impuestos', 'economia.impuestos*', null, 'impuestos'],
-                ['Reemplazo', 'economia.reemplazo', 'economia.reemplazo*', null, 'reemplazo'],
-            ],
-            'Sistemas contables' => [
-                ['Registro contable', 'contabilidad.index', 'contabilidad.*', null, 'contable'],
-                ['Costos por evento', 'costos.index', 'costos.*', null, 'costos'],
-            ],
-        ];
+        $modulos ??= \App\Support\NavegacionEconomica::modulos();
+        $secciones = ['General' => ['inicio' => ['Inicio', 'inicio']]];
+        if ($modulos) {
+            $secciones['Ingeniería económica'] = $modulos;
+        }
     @endphp
 
     <div class="flex min-h-screen">
@@ -59,37 +44,22 @@
                 @foreach ($secciones as $titulo => $items)
                     <div>
                         <p class="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{{ $titulo }}</p>
-                        @foreach ($items as [$nombre, $ruta, $patron, $maqueta, $icono])
+                        @foreach ($items as $ruta => [$nombre, $icono])
                             @php
-                                $destino = Route::has($ruta) ? $ruta : ($maqueta && Route::has($maqueta) ? $maqueta : null);
-                                $activo = $destino && (request()->routeIs($patron) || ($destino === $maqueta && request()->routeIs($maqueta . '*')));
+                                $activo = request()->routeIs($ruta) || ($icono === 'alternativas' && request()->routeIs('alternativas.*', 'cotizaciones.edit', 'maqueta.alternativas*'));
                             @endphp
-
-                            @if ($destino)
-                                <a href="{{ route($destino) }}"
-                                   class="flex items-center gap-3 rounded-l-full py-2 pr-4 pl-3 transition
-                                          {{ $activo ? 'bg-fondo-200 font-semibold text-petroleo-700' : 'hover:bg-white/10 hover:text-white' }}">
-                                    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
-                                        <path d="{{ $iconos[$icono] }}" />
-                                    </svg>
-                                    <span class="flex-1 truncate">{{ $nombre }}</span>
-                                    @if ($destino === $maqueta)
-                                        <span class="rounded-full bg-mostaza-400/20 px-2 text-[10px] font-semibold uppercase text-mostaza-400">maqueta</span>
-                                    @endif
-                                </a>
-                            @else
-                                <span class="flex items-center gap-3 py-2 pr-4 pl-3 text-slate-600">
-                                    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
-                                        <path d="{{ $iconos[$icono] }}" />
-                                    </svg>
-                                    <span class="flex-1 truncate">{{ $nombre }}</span>
-                                    <span class="text-[10px] uppercase">pronto</span>
-                                </span>
-                            @endif
+                            <a href="{{ route($ruta) }}"
+                               @if ($activo) aria-current="page" @endif
+                               class="flex items-center gap-3 rounded-l-full py-2 pr-4 pl-3 transition {{ $activo ? 'bg-fondo-200 font-semibold text-petroleo-700' : 'hover:bg-white/10 hover:text-white' }}">
+                                <svg aria-hidden="true" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                    <path d="{{ $iconos[$icono] }}" />
+                                </svg>
+                                <span>{{ $nombre }}</span>
+                            </a>
                         @endforeach
                     </div>
                 @endforeach
-                @canany(['usuarios.ver', 'usuarios.crear', 'roles.ver', 'permisos.ver'])
+                @canany(['usuarios.ver', 'usuarios.crear', 'roles.ver', 'permisos.ver', 'historial.ver'])
                     <div>
                         <p class="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Administración</p>
                         <a href="{{ route('panel.inicio') }}" class="block rounded-l-full px-3 py-2 {{ request()->routeIs('panel.*') ? 'bg-fondo-200 font-semibold text-petroleo-700' : 'hover:bg-white/10 hover:text-white' }}">Usuarios y roles</a>
@@ -121,6 +91,9 @@
             </header>
 
             <main class="flex-1 px-4 pb-8 sm:px-6 lg:px-8">
+                @if (request()->routeIs('maqueta.*'))
+                    <p class="mb-4 rounded bg-amber-50 p-4">Referencia histórica del Bloque A. Los precios y supuestos corresponden a la maqueta.</p>
+                @endif
                 @if (session('ok'))
                     <div class="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-800">{{ session('ok') }}</div>
                 @endif

@@ -17,7 +17,7 @@ class ConcurrenciaAdministrativaTest extends TestCase
         if ($db->getDriverName() !== 'mysql') {
             $this->markTestSkipped('Esta prueba necesita dos conexiones concurrentes a MySQL.');
         }
-        $this->assertSame('aseis_rbac_testing', $db->getDatabaseName());
+        $this->verificarBaseAislada();
         $this->artisan('migrate')->assertSuccessful();
         $this->assertSame(0, User::count(), 'Se requiere una base de pruebas sin cuentas previas.');
         $rol = Role::create(['codigo' => 'prueba_concurrencia', 'nombre' => 'Administrador de prueba']);

@@ -28,9 +28,13 @@ class Asignaciones
         self::transaccion(function () use ($usuario, $rol, $asignar) {
             Gate::authorize($asignar ? 'usuarios.asignar_roles' : 'usuarios.retirar_roles');
             if ($asignar) {
-                $usuario->asignarRol($rol);
+                $cambios = $usuario->roles()->syncWithoutDetaching([$rol->id]);
+                if ($cambios['attached']) {
+                    Historial::acceso($usuario, 'Rol '.$rol->codigo, true);
+                }
             } elseif ($usuario->roles()->detach($rol->id)) {
                 $this->comprobarAdministrador();
+                Historial::acceso($usuario, 'Rol '.$rol->codigo, false);
             }
         });
     }
@@ -53,9 +57,17 @@ class Asignaciones
     private function aplicarPermisos(Role $rol, array $agregar, array $retirar): void
     {
         $this->autorizarPermisos($agregar, $retirar);
-        $rol->permisos()->syncWithoutDetaching($agregar);
-        if ($retirar && $rol->permisos()->detach($retirar)) {
+        $altas = $rol->permisos()->syncWithoutDetaching($agregar)['attached'];
+        $bajas = $rol->permisos()->whereKey($retirar)->get();
+        if ($bajas->isNotEmpty()) {
+            $rol->permisos()->detach($bajas->modelKeys());
             $this->comprobarAdministrador();
+        }
+        foreach (Permiso::whereKey($altas)->get() as $permiso) {
+            Historial::acceso($rol, 'Permiso '.$permiso->codigo, true);
+        }
+        foreach ($bajas as $permiso) {
+            Historial::acceso($rol, 'Permiso '.$permiso->codigo, false);
         }
     }
 

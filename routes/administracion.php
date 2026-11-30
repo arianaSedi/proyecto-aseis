@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('admin/panel')->name('panel.')->where(['usuario' => '[0-9]+', 'rol' => '[0-9]+'])->group(function () {
     Route::controller(PanelAdministracionController::class)->group(function () {
         Route::get('/', 'inicio')->name('inicio');
+        Route::get('historial', 'historial')->can('historial.ver')->name('historial');
         Route::get('usuarios', 'usuarios')->can('usuarios.ver')->name('usuarios');
         Route::view('usuarios/crear', 'admin.crear')->can('usuarios.crear')->name('crear');
         Route::post('usuarios', 'crear')->can('usuarios.crear')->name('guardar');

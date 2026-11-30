@@ -40,6 +40,9 @@ Route::post('/alternativas/{alternativa}/cotizaciones', [
     CotizacionController::class, 'store'
 ])->can('cotizaciones.crear')->name('alternativas.cotizaciones.store');
 
+Route::get('/cotizaciones/{cotizacion}/editar', [CotizacionController::class, 'edit'])
+    ->can('cotizaciones.ver')->can('cotizaciones.editar')->name('cotizaciones.edit');
+
 Route::match(['put', 'patch'], '/cotizaciones/{cotizacion}', [CotizacionController::class, 'update'])
     ->can('cotizaciones.editar')->name('cotizaciones.update');
 

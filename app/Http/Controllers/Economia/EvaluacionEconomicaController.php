@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
+use App\Services\FlujosAnuales;
+use App\Support\ReglasEconomicas;
 use App\Models\Alternativa;
 use Illuminate\Http\Request;
 
@@ -10,11 +12,11 @@ class EvaluacionEconomicaController extends Controller
 {
     public function index(Request $request)
     {
-        $request->validate([
-            'tmar' => 'nullable|numeric|min:0|max:1000',
+        $parametros = ReglasEconomicas::validar($request, [
+            'tmar' => 'nullable|numeric|decimal:0,4|min:0|max:1000',
         ]);
 
-        $tmar = (float) $request->query('tmar', 10) / 100;
+        $tmar = (float) ($parametros['tmar'] ?? 10) / 100;
 
         $alternativas = Alternativa::with('cotizaciones')
             ->orderBy('codigo')
@@ -46,6 +48,8 @@ class EvaluacionEconomicaController extends Controller
                     'alternativa' => $alternativa->codigo,
                     'nombre' => $cotizacion->descripcion,
                     'proveedor' => $cotizacion->proveedor,
+                    'fuente' => \App\Models\Cotizacion::TIPOS_FUENTE[$cotizacion->tipo_fuente] ?? $cotizacion->tipo_fuente,
+                    'condicion' => $cotizacion->condicion,
                     'inversion' => $inversion,
                     'salvamento' => $salvamento,
                     'vida_util' => $vidaUtil,
@@ -58,7 +62,7 @@ class EvaluacionEconomicaController extends Controller
 
         return view('evaluacion.index', [
             'tmar' => $tmar,
-            'fuenteTmar' => 'Valor de prueba; pendiente de confirmar con la ASEIS o el docente',
+            'fuenteTmar' => $request->filled('tmar') ? 'Introducida por el usuario' : 'Predeterminada de simulación',
             'resultados' => $resultados,
         ]);
     }
@@ -96,10 +100,10 @@ class EvaluacionEconomicaController extends Controller
         $pf = 1 / pow(1 + $tmar, $n);
 
         // Valor presente neto
-        $vpn = $this->calcularVPN($flujos, $tmar);
+        $vpn = FlujosAnuales::vpn($flujos, $tmar);
 
         // Tasa interna de retorno
-        $tir = $this->calcularTIR($flujos);
+        $tir = FlujosAnuales::tir($flujos);
 
         // Costo anual uniforme equivalente neto
         $caue = -$vpn / $pa;
@@ -128,58 +132,5 @@ class EvaluacionEconomicaController extends Controller
             'bc' => $bc,
             'recuperacion' => $recuperacion,
         ];
-    }
-
-    private function calcularVPN(array $flujos, float $tasa): float
-    {
-        $vpn = 0;
-
-        foreach ($flujos as $anio => $flujo) {
-            $vpn += $flujo / pow(1 + $tasa, $anio);
-        }
-
-        return $vpn;
-    }
-
-    private function calcularTIR(array $flujos): ?float
-    {
-        // Método numérico de bisección
-        $inferior = -0.99;
-        $superior = 10.0;
-
-        $vpnInferior = $this->calcularVPN($flujos, $inferior);
-        $vpnSuperior = $this->calcularVPN($flujos, $superior);
-
-        if (abs($vpnInferior) < 0.0000001) {
-            return $inferior;
-        }
-
-        if (abs($vpnSuperior) < 0.0000001) {
-            return $superior;
-        }
-
-        if ($vpnInferior * $vpnSuperior > 0) {
-            return null;
-        }
-
-        for ($i = 0; $i < 200; $i++) {
-
-            $medio = ($inferior + $superior) / 2;
-
-            $vpnMedio = $this->calcularVPN($flujos, $medio);
-
-            if (abs($vpnMedio) < 0.0000001) {
-                return $medio;
-            }
-
-            if ($vpnInferior * $vpnMedio <= 0) {
-                $superior = $medio;
-            } else {
-                $inferior = $medio;
-                $vpnInferior = $vpnMedio;
-            }
-        }
-
-        return ($inferior + $superior) / 2;
     }
 }

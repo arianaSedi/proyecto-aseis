@@ -45,7 +45,12 @@ class ImpactoRolController extends Controller
     {
         $previa = $this->previa($request, $rol);
 
-        return view('admin.impacto', ['rol' => $rol, 'impacto' => $previa['impacto'], 'token' => $previa['token']]);
+        $puedeConfirmar = (! $previa['agregar'] || $request->user()->can('roles.asignar_permisos'))
+            && (! $previa['retirar'] || $request->user()->can('roles.retirar_permisos'));
+
+        return view('admin.impacto', [
+            'rol' => $rol, 'impacto' => $previa['impacto'], 'token' => $previa['token'], 'puedeConfirmar' => $puedeConfirmar,
+        ]);
     }
 
     public function confirmar(Request $request, Role $rol, Asignaciones $asignaciones)

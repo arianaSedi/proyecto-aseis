@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
+use App\Support\ReglasEconomicas;
 use App\Models\Alternativa;
 use App\Models\Cotizacion;
+use App\Services\Historial;
+use App\Support\NavegacionEconomica;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -16,22 +19,27 @@ class CotizacionController extends Controller
     {
         $this->guardar($request, $alternativa->cotizaciones()->make());
 
-        return redirect()->route('alternativas.show', $alternativa)
+        return redirect(NavegacionEconomica::volverAAlternativas($alternativa->id))
             ->with('ok', 'Cotización registrada correctamente.');
+    }
+
+    public function edit(Cotizacion $cotizacion)
+    {
+        return view('cotizaciones.edit', compact('cotizacion'));
     }
 
     public function update(Request $request, Cotizacion $cotizacion)
     {
         $this->guardar($request, $cotizacion);
 
-        return redirect()->route('alternativas.show', $cotizacion->alternativa_id)
+        return redirect(NavegacionEconomica::volverAAlternativas($cotizacion->alternativa_id))
             ->with('ok', 'Cotización actualizada correctamente.');
     }
 
     private function guardar(Request $request, Cotizacion $cotizacion): void
     {
         if (is_string($request->input('codigo'))) {
-            $request->merge(['codigo' => strtoupper(trim($request->input('codigo')))]);
+            $request->merge(['codigo' => mb_strtoupper(trim($request->input('codigo')))]);
         }
 
         $requerido = $request->isMethod('patch') ? ['sometimes', 'required'] : ['required'];
@@ -39,15 +47,15 @@ class CotizacionController extends Controller
         if ($cotizacion->exists) {
             $codigoUnico->ignore($cotizacion);
         }
-        $datos = $request->validate([
+        $datos = ReglasEconomicas::validar($request, [
             'codigo' => [...$requerido, 'string', 'max:20', $codigoUnico],
             'proveedor' => [...$requerido, 'string', 'max:255'],
-            'descripcion' => [...$requerido, 'string'],
-            'monto' => [...$requerido, 'numeric', 'min:0.01'],
-            'tipo_fuente' => [...$requerido, 'in:cotizacion,factura,captura,catalogo,entrevista,estimacion'],
-            'fecha' => 'nullable|date',
-            'condicion' => 'nullable|string',
-            'archivo' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:10240',
+            'descripcion' => [...$requerido, ...ReglasEconomicas::texto()],
+            'monto' => [...$requerido, ...explode('|', ReglasEconomicas::PRECIO)],
+            'tipo_fuente' => [...$requerido, Rule::in(array_keys(Cotizacion::TIPOS_FUENTE))],
+            'fecha' => 'nullable|date_format:Y-m-d|after_or_equal:1000-01-01',
+            'condicion' => ['nullable', ...ReglasEconomicas::texto()],
+            'archivo' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|extensions:pdf,jpg,jpeg,png,webp|max:10240',
         ]);
 
         unset($datos['archivo']);
@@ -59,15 +67,19 @@ class CotizacionController extends Controller
         }
 
         try {
-            $anterior = DB::transaction(function () use ($cotizacion, $datos) {
+            $anterior = ReglasEconomicas::conCodigoUnico(fn () => DB::transaction(function () use ($cotizacion, $datos) {
                 if ($cotizacion->exists) {
                     $cotizacion = Cotizacion::lockForUpdate()->findOrFail($cotizacion->id);
                 }
                 $anterior = $cotizacion->archivo;
-                $cotizacion->fill($datos)->save();
+                $cotizacion->fill($datos);
+                if ($cotizacion->exists) {
+                    Historial::importes($cotizacion);
+                }
+                $cotizacion->save();
 
                 return $anterior;
-            });
+            }));
         } catch (\Throwable $e) {
             if (isset($datos['archivo'])) {
                 Storage::disk('local')->delete($datos['archivo']);
@@ -88,7 +100,7 @@ class CotizacionController extends Controller
         $disco = Cotizacion::discoDeEvidencia($ruta);
         abort_unless($disco->exists($ruta), 404);
 
-        return $disco->response($ruta, headers: ['Cache-Control' => 'private, no-store']);
+        return $disco->response($ruta, headers: ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "sandbox"]);
     }
 
     public function destroy(Cotizacion $cotizacion)
@@ -105,7 +117,7 @@ class CotizacionController extends Controller
             Cotizacion::discoDeEvidencia($archivo)->delete($archivo);
         }
 
-        return redirect()->route('alternativas.show', $alternativaId)
+        return redirect(NavegacionEconomica::volverAAlternativas($alternativaId))
             ->with('ok', 'Cotización eliminada correctamente.');
     }
 }

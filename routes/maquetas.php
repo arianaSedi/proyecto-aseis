@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\OfertasEconomicas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Route;
@@ -122,7 +123,8 @@ $evaluar = function (float $inversion, int $n, float $salvamento, float $ingreso
 };
 
 Route::get('/maqueta/evaluacion', function (Request $request) use ($bloqueA, $evaluar) {
-    $tmar = max((float) $request->query('tmar', 10), 0) / 100;
+    $request->validate(['tmar' => 'sometimes|required|numeric|decimal:0,4|min:0|max:1000']);
+    $tmar = (float) $request->query('tmar', 10) / 100;
 
     $resultados = $bloqueA()->flatMap(function ($alternativa) use ($tmar, $evaluar) {
         return $alternativa->cotizaciones->map(function ($c) use ($alternativa, $tmar, $evaluar) {
@@ -144,7 +146,7 @@ Route::get('/maqueta/evaluacion', function (Request $request) use ($bloqueA, $ev
 
     return view('evaluacion.index', [
         'tmar' => $tmar,
-        'fuenteTmar' => 'Valor de prueba; pendiente de confirmar con la ASEIS o el docente',
+        'fuenteTmar' => $request->filled('tmar') ? 'Introducida por el usuario' : 'Predeterminada de la maqueta',
         'resultados' => $resultados,
     ]);
 })->middleware(['can:alternativas.ver', 'can:cotizaciones.ver', 'can:evaluacion.ver', 'can:evaluacion.calcular'])
@@ -176,6 +178,7 @@ $depreciar = function (float $costo, float $salvamento, int $n): array {
 
 Route::get('/maqueta/depreciacion', function (Request $request) use ($bloqueA, $depreciar) {
     $cotizaciones = $bloqueA()->flatMap(fn ($a) => $a->cotizaciones->map(fn ($c) => (object) [
+        'alternativa' => $a->codigo,
         'codigo' => $c->codigo,
         'nombre' => $c->descripcion,
         'proveedor' => $c->proveedor,
@@ -184,8 +187,10 @@ Route::get('/maqueta/depreciacion', function (Request $request) use ($bloqueA, $
         'vida_util' => $a->vida_util,
     ]))->values();
 
-    $seleccionada = $cotizaciones->firstWhere('codigo', strtoupper($request->query('cotizacion', 'A1')))
-        ?? $cotizaciones->first();
+    $seleccionada = OfertasEconomicas::seleccionar($request, $cotizaciones);
+    if (! $seleccionada) {
+        return OfertasEconomicas::sinSeleccion($request);
+    }
 
     return view('depreciacion.index', [
         'cotizaciones' => $cotizaciones,

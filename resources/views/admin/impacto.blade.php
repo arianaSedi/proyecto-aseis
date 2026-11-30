@@ -18,7 +18,7 @@
             @empty <li>Ninguno</li> @endforelse
         </ul>
         <div class="mt-6 flex flex-wrap gap-3">
-            @if ($impacto['agregar'] || $impacto['retirar'])
+            @if ($puedeConfirmar && ($impacto['agregar'] || $impacto['retirar']))
                 <form method="POST" action="{{ route('panel.confirmar', $rol) }}">
                     @csrf
                     <input type="hidden" name="token" value="{{ $token }}">

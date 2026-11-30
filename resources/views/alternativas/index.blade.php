@@ -4,8 +4,9 @@
 
 @section('contenido')
     @php
-        // Si la ruta todavia no existe (maqueta), el enlace queda en "#"
-        $url = fn (string $nombre, $parametros = []) => Route::has($nombre) ? route($nombre, $parametros) : '#';
+        $maqueta = request()->routeIs('maqueta.*');
+        $editar = ! $maqueta && Gate::allows('alternativas.editar');
+        $eliminar = ! $maqueta && Gate::check(\App\Support\NavegacionEconomica::BORRADO);
     @endphp
 
     <div class="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -13,8 +14,21 @@
             Cada alternativa debe tener al menos dos cotizaciones de proveedores distintos. El costo inicial
             de la evaluación sale de la cotización.
         </p>
-        <x-boton :href="$url('alternativas.create')">+ Nueva alternativa</x-boton>
+        @if (! $maqueta)
+            @can('alternativas.crear')
+                <x-boton :href="route('alternativas.create')">+ Nueva alternativa</x-boton>
+            @endcan
+        @endif
     </div>
+
+    @unless ($maqueta)
+        <form method="GET" action="{{ route('alternativas.index') }}" class="mb-6 flex items-end gap-3">
+            <label>Buscar proveedor
+                <input name="proveedor" value="{{ $proveedor }}" maxlength="255" class="block rounded border px-3 py-2">
+            </label>
+            <x-boton>Buscar</x-boton>
+        </form>
+    @endunless
 
     <div class="grid gap-6 lg:grid-cols-2">
         @forelse ($alternativas as $a)
@@ -43,7 +57,7 @@
                     </div>
                     <div>
                         <dt class="text-slate-500">Salvamento</dt>
-                        <dd class="font-medium">{{ number_format($a->porcentaje_salvamento, 0) }} %</dd>
+                        <dd class="font-medium">{{ (float) $a->porcentaje_salvamento }} %</dd>
                     </div>
                     <div>
                         <dt class="text-slate-500">Costo anual</dt>
@@ -77,11 +91,13 @@
 
                 {{-- Acciones --}}
                 <div class="mt-auto flex flex-wrap items-center gap-3 pt-5">
-                    <x-boton :href="$url('alternativas.show', $a->id)">Ver detalle</x-boton>
-                    <x-boton :href="$url('alternativas.edit', $a->id)" variante="secundario">Editar</x-boton>
-                    @if (Route::has('alternativas.destroy'))
+                    <x-boton :href="$maqueta ? route('maqueta.alternativas.ver', $a->codigo) : route('alternativas.show', $a->id)">Ver detalle</x-boton>
+                    @if ($editar)
+                        <x-boton :href="route('alternativas.edit', $a->id)" variante="secundario">Editar</x-boton>
+                    @endif
+                    @if ($eliminar)
                         <form method="POST" action="{{ route('alternativas.destroy', $a->id) }}"
-                              onsubmit="return confirm('¿Eliminar la alternativa {{ $a->codigo }} y sus cotizaciones?')">
+                              onsubmit="return confirm('¿Eliminar esta alternativa y sus cotizaciones?')">
                             @csrf
                             @method('DELETE')
                             <button class="text-sm text-red-600 hover:underline">Eliminar</button>
@@ -91,7 +107,7 @@
             </x-tarjeta>
         @empty
             <x-tarjeta class="lg:col-span-2">
-                <p class="text-slate-500">Todavía no hay alternativas registradas.</p>
+                <p class="text-slate-500">{{ ($proveedor ?? '') !== '' ? 'No hay cotizaciones para ese proveedor.' : 'Todavía no hay alternativas registradas.' }}</p>
             </x-tarjeta>
         @endforelse
     </div>

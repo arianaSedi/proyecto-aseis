@@ -187,7 +187,9 @@ class PanelAdministracionTest extends TestCase
         $rol = Role::where('codigo', 'evaluador_economico')->sole();
         $token = $this->previa($rol, ['retirar' => [$quitar->id]]);
         $this->actingAs($otro)->deleteJson("/admin/roles/{$delegado->id}/permisos/".$this->permiso('roles.retirar_permisos')->id)->assertNoContent();
-        $this->actingAs($actor)->post(route('panel.confirmar', $rol), ['token' => $token])->assertForbidden();
+        $this->actingAs($actor)->get(route('panel.impacto', $rol))->assertOk()
+            ->assertDontSee(route('panel.confirmar', $rol))->assertSee('Cancelar');
+        $this->post(route('panel.confirmar', $rol), ['token' => $token])->assertForbidden();
         $this->assertTrue($rol->permisos()->whereKey($quitar->id)->exists());
     }
 

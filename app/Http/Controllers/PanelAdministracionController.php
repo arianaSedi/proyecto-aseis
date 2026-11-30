@@ -17,7 +17,7 @@ class PanelAdministracionController extends Controller
 {
     public function inicio()
     {
-        foreach (['usuarios.ver' => 'usuarios', 'usuarios.crear' => 'crear', 'roles.ver' => 'roles', 'permisos.ver' => 'permisos'] as $permiso => $ruta) {
+        foreach (['usuarios.ver' => 'usuarios', 'usuarios.crear' => 'crear', 'roles.ver' => 'roles', 'permisos.ver' => 'permisos', 'historial.ver' => 'historial'] as $permiso => $ruta) {
             if (Gate::allows($permiso)) {
                 return redirect()->route('panel.'.$ruta);
             }
@@ -103,6 +103,13 @@ class PanelAdministracionController extends Controller
             ? Permiso::whereNotIn('id', $actuales->modelKeys())->orderBy('codigo')->get() : collect();
 
         return view('admin.rol', compact('rol', 'actuales', 'disponibles'));
+    }
+
+    public function historial()
+    {
+        return view('admin.historial', [
+            'cambios' => \Illuminate\Support\Facades\DB::table('historial')->orderByDesc('id')->paginate(25),
+        ]);
     }
 
     public function permisos()
