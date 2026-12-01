@@ -140,9 +140,9 @@
                     <p class="text-sm uppercase tracking-wide text-slate-500">{{ $concepto }}</p>
                     <p class="mt-2 text-4xl font-bold text-noche-900">
                         @if ($unidad == '%')
-                            {{ number_formatrounded-xl bg-fondo-100 p-4($resultado, 4) }} %
+                            {{ number_format($resultado, 4) }} %
                         @else
-                            ${{ number_format($resultado, 2) }}
+                            {{ number_format($resultado, 2) }} %
                         @endif
                     </p>
 
