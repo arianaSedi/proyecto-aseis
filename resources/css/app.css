@@ -9,29 +9,28 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 
-    /* Paleta ASEIS: petróleo, azul noche, mostaza y gris azulado */
-    --color-petroleo-50: #e8f2f5;
-    --color-petroleo-100: #cfe4ea;
-    --color-petroleo-500: #1f6f84;
-    --color-petroleo-600: #155d70;
-    --color-petroleo-700: #0e4c5e;
-    --color-petroleo-800: #0a3d4c;
+    --color-petroleo-50: #ebf0fa;
+    --color-petroleo-100: #bfe5ef;
+    --color-petroleo-500: #0285fc;
+    --color-petroleo-600: #1269ba;
+    --color-petroleo-700: #125fa8;
+    --color-petroleo-800: #304a6e;
 
-    --color-noche-700: #383d61;
-    --color-noche-800: #2c3050;
-    --color-noche-900: #242842;
+    --color-noche-700: #4f657b;
+    --color-noche-800: #304a6e;
+    --color-noche-900: #213953;
 
-    --color-mostaza-100: #fdf1dc;
-    --color-mostaza-300: #f7cf8c;
-    --color-mostaza-400: #f2b65a;
-    --color-mostaza-500: #e9a23c;
+    --color-mostaza-100: #ebf0fa;
+    --color-mostaza-300: #bfe5ef;
+    --color-mostaza-400: #bfe5ef;
+    --color-mostaza-500: #9db4e3;
 
-    --color-fondo-100: #eef2f5;
-    --color-fondo-200: #dfe5eb;
-    --color-fondo-300: #cdd5dd;
+    --color-fondo-100: #ebf0fa;
+    --color-fondo-200: #f5f7fb;
+    --color-fondo-300: #ccd9ea;
 
-    --color-lavanda-100: #eee9f6;
-    --color-lavanda-600: #5e4c8f;
+    --color-lavanda-100: #ebf0fa;
+    --color-lavanda-600: #304a6e;
 }
 
 
@@ -43,4 +42,425 @@
     &::-webkit-scrollbar {
         display: none;
     }
+}
+
+/* Componentes de ASEIS */
+.interfaz-aseis {
+    font-family: "Segoe UI", system-ui, sans-serif
+}
+
+:where(.interfaz-aseis) :focus-visible {
+    outline: 3px solid #0285fc;
+    outline-offset: 3px
+}
+
+#menuLateral {
+    width: 16rem;
+    background: white;
+    color: #304a6e;
+    border-right: 1px solid #dce4ee;
+    flex-shrink: 0
+}
+
+.brand-row {
+    min-height: 84px;
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr) 2.5rem;
+    align-items: center;
+    border-bottom: 1px solid #dce4ee;
+    padding: 12px;
+}
+
+.brand-row > a {
+    grid-column: 2;
+    justify-self: center;
+    width: 100%;
+    max-width: 145px;
+}
+
+.brand-row img {
+    width: 100%;
+}
+
+#cerrarMenu {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+    font-size: 26px;
+    padding: 4px 12px
+}
+
+#menuLateral nav {
+    padding: 25px 14px
+}
+
+#menuLateral nav>div+div {
+    margin-top: 24px
+}
+
+#menuLateral nav p {
+    letter-spacing: .12em;
+    color: #4f657b;
+    font-size: 10px;
+    margin-bottom: 8px
+}
+
+#menuLateral nav a {
+    min-height: 42px;
+    border-radius: 8px;
+    margin: 2px 0
+}
+
+#menuLateral nav a:hover {
+    background: #ebf0fa;
+    color: #304a6e
+}
+
+#menuLateral nav a[aria-current] {
+    background: #e3efff;
+    color: #105da9;
+    box-shadow: inset 3px 0 #0285fc
+}
+
+.sidebar-foot {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-top: 1px solid #dce4ee;
+    padding: 18px 24px;
+    background: #304a6e;
+    color: white;
+    font-size: 11px
+}
+
+:where(.interfaz-aseis) header {
+    height: 64px;
+    background: white;
+    border-bottom: 1px solid #dce4ee
+}
+
+:where(.interfaz-aseis) header h1 {
+    font-size: 14px !important
+}
+
+.crumb,
+.case-note {
+    font-size: 14px;
+    color: #4f657b
+}
+
+.crumb b {
+    font-weight: 400;
+    padding-left: 12px;
+    color: #9db4e3
+}
+
+:where(.interfaz-aseis) main {
+    padding-top: 28px;
+    width: 100%;
+    max-width: 1600px;
+    margin-inline: auto
+}
+
+.overview {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    overflow: hidden;
+    position: relative;
+    background: #253f60;
+    border-radius: 16px;
+    color: white;
+    padding: 30px clamp(20px, 3vw, 48px)
+}
+
+.overview-copy {
+    max-width: 510px;
+    position: relative;
+    z-index: 1
+}
+
+.overline {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #bfe5ef;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: .13em;
+    text-transform: uppercase
+}
+
+.overline span {
+    background: #0285fc;
+    width: 20px;
+    height: 3px
+}
+
+.overview h2 {
+    font-size: clamp(32px, 3.6vw, 56px);
+    letter-spacing: -.045em;
+    line-height: 1.1;
+    margin: 12px 0;
+    font-weight: 680
+}
+
+.overview-copy>p:last-of-type {
+    font-size: 15px;
+    color: #dfebfa;
+    max-width: 460px
+}
+
+.hero-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 18px;
+    background: white;
+    color: #213953;
+    font-weight: 650;
+    font-size: 13px;
+    margin-top: 20px;
+    padding: 10px 16px;
+    border-radius: 7px
+}
+
+.hero-action:hover {
+    background: #bfe5ef
+}
+
+.hero-art {
+    width: 30%;
+    max-width: 350px;
+    flex-shrink: 0
+}
+
+.section-title {
+    font-size: 21px;
+    font-weight: 650;
+    letter-spacing: -.035em;
+    margin: 26px 0 14px
+}
+
+.case-note {
+    margin: -7px 0 15px
+}
+
+:where(.interfaz-aseis) main .shadow,
+:where(.interfaz-aseis) main .shadow-sm {
+    box-shadow: 0 2px 5px #304a6e08;
+    border: 1px solid #d8e2ee
+}
+
+.quote-scroll {
+    overflow-x: auto
+}
+
+:where(.interfaz-aseis) main table {
+    font-variant-numeric: tabular-nums
+}
+
+:where(.interfaz-aseis) main th {
+    font-size: 12px
+}
+
+:where(.interfaz-aseis) main input,
+:where(.interfaz-aseis) main select,
+:where(.interfaz-aseis) main textarea {
+    accent-color: #0285fc
+}
+
+.metric {
+    position: relative;
+    background: white;
+    border: 1px solid #d8e2ee;
+    border-radius: 13px;
+    padding: 17px 20px;
+    display: block
+}
+
+.metric-label {
+    color: #4f657b;
+    font-size: 13px;
+    font-weight: 600
+}
+
+.metric strong {
+    display: block;
+    font-size: clamp(24px, 2vw, 35px);
+    letter-spacing: -.045em;
+    font-variant-numeric: tabular-nums;
+    color: #213953;
+    margin: 6px 0
+}
+
+.metric small {
+    color: #4f657b;
+    font-size: 12px
+}
+
+.metric-arrow {
+    position: absolute;
+    right: 14px;
+    top: 12px;
+    color: #1269ba
+}
+
+a.metric:hover {
+    border-color: #668dc0
+}
+
+@media (min-width:64rem) {
+    :where(.interfaz-aseis) main>div:has(>.metric) {
+        grid-template-columns: repeat(4, minmax(0, 1fr))
+    }
+}
+
+@media (max-width:640px) {
+    .hero-art {
+        display: none
+    }
+
+    .crumb {
+        display: none
+    }
+
+    :where(.interfaz-aseis) main {
+        padding-top: 16px
+    }
+
+    .metric {
+        padding: 14px
+    }
+
+    .overview {
+        padding: 24px
+    }
+
+    :where(.interfaz-aseis) main>div:has(>.metric) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px
+    }
+}
+
+@media (prefers-reduced-motion:reduce) {
+
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0s !important;
+        animation-duration: 0s !important
+    }
+}
+
+.analysis-form,
+.analysis-table {
+    border: 1px solid #d8e2ee;
+    background: white;
+    border-radius: 14px
+}
+
+.analysis-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    align-items: end;
+    gap: 16px;
+    margin: 18px 0;
+    padding: 20px
+}
+
+.analysis-form label {
+    display: grid;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 600
+}
+
+.analysis-form :is(input, select) {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid #9eadc0;
+    border-radius: 7px;
+    padding: 9px;
+    font-weight: 400
+}
+
+.analysis-table {
+    overflow: auto
+}
+
+.analysis-table table {
+    width: 100%;
+    text-align: right
+}
+
+.analysis-table :is(td, th) {
+    padding: 10px 14px;
+    border-bottom: 1px solid #ebf0fa
+}
+
+.analysis-table thead {
+    background: #ebf0fa
+}
+
+.formula-matematica {
+    min-width: 0;
+    overflow-x: auto;
+    color: #213953
+}
+
+.formula-matematica math {
+    width: max-content;
+    padding: .5em .12em;
+    font-size: 1.2rem
+}
+
+.barra-medida {
+    --radio-barra: 0.25rem;
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 0.5rem;
+    border: 0;
+    border-radius: var(--radio-barra);
+    background: var(--fondo-barra, transparent);
+}
+
+.barra-medida::-webkit-meter-bar {
+    height: 100%;
+    border: 0;
+    border-radius: var(--radio-barra);
+    background: var(--fondo-barra, transparent);
+}
+
+.barra-medida::-webkit-meter-optimum-value {
+    border-radius: var(--radio-barra);
+    background: var(--color-barra);
+}
+
+.barra-medida::-moz-meter-bar {
+    border-radius: var(--radio-barra);
+    background: var(--color-barra);
+}
+
+.barra-lineal {
+    --color-barra: var(--color-petroleo-600);
+}
+
+.barra-digitos {
+    --color-barra: var(--color-mostaza-400);
+}
+
+.barra-vpn {
+    --fondo-barra: var(--color-slate-100);
+    min-width: 0;
+    height: 1.5rem;
+    flex: 1;
+}
+
+.barra-vpn-positivo {
+    --color-barra: var(--color-emerald-500);
+}
+
+.barra-vpn-negativo {
+    --color-barra: var(--color-red-400);
 }

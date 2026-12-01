@@ -82,7 +82,7 @@
                        class="w-full rounded border border-fondo-300 px-3 py-2">
             </label>
 
-            <div id="camposConversion" class="hidden space-y-4">
+            <div id="camposConversion" class="space-y-4" hidden>
                 @php
                     $frecuencias = [
                         1 => 'Anual',
@@ -148,7 +148,7 @@
 
                     <div class="mt-6 rounded bg-fondo-100 p-4">
                         <p class="text-sm text-slate-500">Fórmula</p>
-                        <p class="font-mono text-lg">{{ $formula }}</p>
+                        @include('economia.formula')
                     </div>
 
                                         
@@ -235,6 +235,7 @@
     <script>
         (function () {
             const operacion = document.getElementById('operacion');
+            const periodos = document.getElementById('periodos');
 
             const etiquetas = {
                 simple: 'Capital inicial ($)',
@@ -254,20 +255,15 @@
 
                 const conversion = efectiva || nominal || equivalente;
 
-                document.getElementById('periodos').required = !equivalente;
-                document.getElementById('periodos').disabled = equivalente;
+                periodos.required = !equivalente;
+                periodos.disabled = equivalente;
 
                 document.getElementById('capital').disabled = conversion;
                 document.getElementById('capital').required = !conversion;
 
-                document.getElementById('campoCapital').style.display =
-                    conversion ? 'none' : 'block';
-
-                document.getElementById('camposConversion').style.display =
-                    equivalente ? 'block' : 'none';
-
-                document.getElementById('periodos').closest('label').style.display =
-                    equivalente ? 'none' : 'block';
+                document.getElementById('campoCapital').hidden = conversion;
+                document.getElementById('camposConversion').hidden = !equivalente;
+                periodos.closest('label').hidden = equivalente;
 
                 document.getElementById('labelCapital').textContent =
                     etiquetas[operacion.value] || 'Capital ($)';
