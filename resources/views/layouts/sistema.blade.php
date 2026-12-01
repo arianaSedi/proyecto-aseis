@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('titulo', 'Inicio') · ASEIS</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="icon" type="image/png" href="{{ asset('brand/aseis.png') }}">
 </head>
 <body class="interfaz-aseis min-h-screen bg-fondo-200 text-noche-900">
     @php
