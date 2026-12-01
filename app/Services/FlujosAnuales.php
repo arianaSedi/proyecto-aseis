@@ -108,6 +108,62 @@ class FlujosAnuales
             ? $inversion / $fne
             : null;
 
+            // Interpretación del valor presente neto.
+        $interpretacionVpn = match (true) {
+            $vpn > 0 => 'Inversión económicamente rentable',
+            $vpn < 0 => 'Inversión económicamente no rentable',
+            default => 'Inversión en punto de equilibrio',
+        };
+
+        // Interpretación de la tasa interna de retorno.
+        $interpretacionTir = match (true) {
+            $tir === null => 'TIR indeterminada',
+            abs($tir - $tmar) < 1e-8 => 'TIR igual a la TMAR',
+            $tir > $tmar => 'TIR superior a la TMAR',
+            default => 'TIR inferior a la TMAR',
+        };
+
+        // Interpretación de la relación beneficio/costo.
+        $interpretacionBc = match (true) {
+            $bc === null => 'Relación B/C indeterminada',
+            abs($bc - 1) < 1e-8 => 'Beneficios iguales a los costos',
+            $bc > 1 => 'Beneficios superiores a los costos',
+            default => 'Costos superiores a los beneficios',
+        };
+
+        // Recuperación simple considerando el horizonte
+        // y el valor de salvamento al finalizar la vida útil.
+        $acumulado = -$inversion;
+        $recuperacionHorizonte = null;
+
+        for ($anio = 1; $anio <= $n; $anio++) {
+            $saldoAnterior = $acumulado;
+            $acumulado += $fne;
+
+            if ($acumulado >= 0 && $fne > 0) {
+                $recuperacionHorizonte = ($anio - 1)
+                    + (-$saldoAnterior / $fne);
+
+                break;
+            }
+
+            if ($anio === $n) {
+                $acumulado += $salvamento;
+
+                if ($acumulado >= 0) {
+                    $recuperacionHorizonte = (float) $n;
+                }
+            }
+        }
+
+        $interpretacionRecuperacion = $recuperacionHorizonte !== null
+            ? 'Recupera la inversión dentro de su vida útil'
+            : 'No recupera la inversión dentro de su vida útil';
+
+        // Valor anual equivalente desde la perspectiva
+        // de los beneficios netos.
+        $vae = $vpn / $pa;
+
         return [
             'flujos' => $flujos,
             'vpn' => $vpn,
@@ -115,6 +171,19 @@ class FlujosAnuales
             'caue' => $caue,
             'bc' => $bc,
             'recuperacion' => $recuperacion,
+
+            // Indicadores complementarios.
+            'vae' => $vae,
+            'fne_anual' => $fne,
+            'vp_beneficios' => $vpBeneficios,
+            'vp_costos' => $vpCostos,
+            'recuperacion_horizonte' => $recuperacionHorizonte,
+
+            // Interpretaciones económicas.
+            'interpretacion_vpn' => $interpretacionVpn,
+            'interpretacion_tir' => $interpretacionTir,
+            'interpretacion_bc' => $interpretacionBc,
+            'interpretacion_recuperacion' => $interpretacionRecuperacion,
         ];
     }
 }

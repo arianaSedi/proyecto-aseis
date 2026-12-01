@@ -11,7 +11,7 @@
 
     <label class="block text-sm">
         <span class="mb-1 block text-slate-600">Tipo de fuente</span>
-        <select name="tipo_fuente" class="w-full rounded border border-fondo-300 px-3 py-2">
+            <select name="tipo_fuente" class="w-full rounded-xl border border-fondo-300 bg-white px-3 py-2 focus:border-petroleo-500 focus:ring-2 focus:ring-petroleo-100 focus:outline-none">
             @foreach (\App\Models\Cotizacion::TIPOS_FUENTE as $clave => $nombre)
                 <option value="{{ $clave }}" @selected(old('tipo_fuente', $cotizacion?->tipo_fuente) === $clave)>{{ $nombre }}</option>
             @endforeach
@@ -23,7 +23,7 @@
         @if ($cotizacion?->archivo)
             <span class="mb-1 block text-xs text-slate-600">La evidencia actual se conserva si dejas este campo vacío.</span>
         @endif
-        <input type="file" name="archivo" accept=".pdf,.jpg,.jpeg,.png,.webp" class="w-full text-sm">
+            <input type="file" name="archivo" accept=".pdf,.jpg,.jpeg,.png,.webp" class="campo-archivo">
     </label>
     <x-campo nombre="condicion" :valor="$cotizacion?->condicion" etiqueta="Condiciones u observaciones" class="sm:col-span-2 lg:col-span-3"
              ayuda="Ejemplo: confirmar garantía y vigencia del precio" />
