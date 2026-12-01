@@ -18,6 +18,12 @@ class InicioController extends Controller
                 'cotizaciones' => Cotizacion::count(),
                 'menor' => Cotizacion::orderBy('monto')->orderBy('codigo')->first(),
                 'mayor' => Cotizacion::orderByDesc('monto')->orderBy('codigo')->first(),
+                'resumen' => Alternativa::query()
+                    ->whereHas('cotizaciones')
+                    ->with(['cotizaciones' => fn ($consulta) => $consulta->orderBy('codigo')->limit(2)])
+                    ->orderBy('codigo')
+                    ->limit(2)
+                    ->get(),
             ];
         }
 
