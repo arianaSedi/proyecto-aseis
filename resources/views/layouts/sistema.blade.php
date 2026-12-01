@@ -27,6 +27,20 @@
         if ($modulosContables = \App\Support\NavegacionContable::modulos()) {
             $secciones['Sistemas contables'] = $modulosContables;
         }
+
+        // Sección de la página actual para la ruta de navegación
+        $seccionActual = match (true) {
+            request()->routeIs('panel.*') => 'Administración',
+            request()->routeIs('contabilidad.*', 'costos.*') => 'Sistemas contables',
+            request()->routeIs('economia.*', 'alternativas.*', 'cotizaciones.*', 'maqueta.*') => 'Ingeniería económica',
+            default => 'Espacio de trabajo',
+        };
+
+        $usuario = auth()->user();
+        $iniciales = $usuario
+            ? \Illuminate\Support\Str::of($usuario->name)->explode(' ')->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('')
+            : '';
+        $rolesUsuario = $usuario ? $usuario->roles()->orderBy('nombre')->pluck('nombre') : collect();
     @endphp
 
     <div class="flex min-h-screen">
@@ -65,7 +79,10 @@
                     <div>
                         <p class="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Administración</p>
                         <a href="{{ route('panel.inicio') }}" @if (request()->routeIs('panel.*')) aria-current="page" @endif
-                           class="flex items-center rounded-l-full px-3 py-2 {{ request()->routeIs('panel.*') ? 'bg-fondo-200 font-semibold text-petroleo-700' : 'hover:bg-white/10 hover:text-white' }}">Usuarios y roles</a>
+                           class="flex items-center gap-3 rounded-l-full py-2 pr-4 pl-3 transition {{ request()->routeIs('panel.*') ? 'bg-fondo-200 font-semibold text-petroleo-700' : 'hover:bg-white/10 hover:text-white' }}">
+                            <x-icono nombre="escudo" />
+                            <span class="flex-1 truncate">Usuarios y roles</span>
+                        </a>
                     </div>
                 @endcanany
             </nav>
@@ -74,22 +91,48 @@
 
         {{-- Contenido --}}
         <div id="contenidoSistema" class="flex min-w-0 flex-1 flex-col">
-            <header class="flex items-center gap-3 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
+            <header class="barra-superior">
                 <button id="botonMenu" type="button" class="rounded-xl bg-white p-2 shadow-sm lg:hidden" aria-label="Abrir menú" aria-controls="menuLateral" aria-expanded="false">
                     <svg class="h-6 w-6 text-petroleo-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
                 </button>
-                <span class="crumb">Espacio de trabajo <b>/</b></span>
-                <h1 class="text-xl font-semibold text-noche-900 sm:text-2xl">@yield('titulo', 'Inicio')</h1>
+
+                <div class="min-w-0">
+                    <p class="crumb">
+                        <a href="{{ route('inicio') }}" class="hover:text-petroleo-600">ASEIS</a>
+                        <b>/</b> {{ $seccionActual }}
+                    </p>
+                    <h1 class="truncate text-base font-semibold text-noche-900">@yield('titulo', 'Inicio')</h1>
+                </div>
+
                 @auth
-                    <form method="POST" action="{{ route('logout') }}" class="ml-auto flex min-w-0 items-center gap-3">
-                        @csrf
-                        <span class="hidden truncate text-sm text-slate-600 sm:block">{{ auth()->user()->name }}</span>
-                        <x-boton variante="secundario" class="shrink-0">Cerrar sesión</x-boton>
-                    </form>
+                    <div class="ml-auto flex min-w-0 items-center gap-3">
+                        <span class="chip-rol hidden md:inline-flex">
+                            <x-icono nombre="calendario" class="h-4 w-4" />
+                            {{ now('America/El_Salvador')->locale('es')->isoFormat('ddd D MMM YYYY') }}
+                        </span>
+
+                        <span class="hidden h-8 w-px bg-fondo-300 md:block" aria-hidden="true"></span>
+
+                        <div class="flex min-w-0 items-center gap-3">
+                            <span class="avatar" aria-hidden="true">{{ $iniciales }}</span>
+                            <span class="hidden min-w-0 leading-tight sm:block">
+                                <span class="block truncate text-sm font-semibold text-noche-900">{{ $usuario->name }}</span>
+                                <span class="block truncate text-xs text-slate-500">{{ $rolesUsuario->isNotEmpty() ? $rolesUsuario->join(' · ') : 'Sin rol asignado' }}</span>
+                            </span>
+                        </div>
+
+                        <form method="POST" action="{{ route('logout') }}">
+                            @csrf
+                            <button type="submit" class="boton-salir" aria-label="Cerrar sesión">
+                                <svg class="h-4 w-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" /></svg>
+                                <span class="hidden sm:inline">Cerrar sesión</span>
+                            </button>
+                        </form>
+                    </div>
                 @else
-                    @unless (request()->routeIs('inicio', 'login', 'login.store'))
+                    @unless (request()->routeIs('login', 'login.store'))
                         <x-boton :href="route('login')" class="ml-auto shrink-0">Iniciar sesión</x-boton>
                     @endunless
                 @endauth

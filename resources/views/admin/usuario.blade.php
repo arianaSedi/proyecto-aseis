@@ -1,51 +1,92 @@
 @extends('admin.layout')
 @section('titulo', $usuario->name)
 @section('panel')
-    <div class="space-y-6">
-        <x-tarjeta titulo="Roles actuales" :subtitulo="$usuario->email">
-            <ul class="divide-y divide-slate-100">
+    @php
+        $iniciales = \Illuminate\Support\Str::of($usuario->name)->explode(' ')->filter()->take(2)
+            ->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('');
+        $totalPermisos = collect($origenes)->sum(fn ($grupos) => count($grupos));
+    @endphp
+
+    {{-- Ficha --}}
+    <section class="detalle-tarjeta mb-6">
+        <div class="flex flex-wrap items-center gap-4">
+            <span class="avatar avatar-grande" aria-hidden="true">{{ $iniciales }}</span>
+            <div class="min-w-0 flex-1">
+                <h2 class="text-xl font-bold text-noche-900">{{ $usuario->name }}</h2>
+                <p class="text-sm text-slate-500">{{ $usuario->email }}</p>
+            </div>
+            <dl class="ficha-resumen">
+                <div><dt>Roles</dt><dd>{{ $usuario->roles->count() }}</dd></div>
+                <div><dt>Permisos</dt><dd>{{ $totalPermisos }}</dd></div>
+            </dl>
+        </div>
+    </section>
+
+    <div class="grid items-start gap-6 lg:grid-cols-3">
+        {{-- Roles --}}
+        <section class="detalle-tarjeta">
+            <h2 class="text-lg font-semibold text-noche-900">Roles actuales</h2>
+            <p class="mb-3 text-sm text-slate-500">Cada rol concede un grupo de permisos.</p>
+            <ul class="lista-roles">
                 @forelse ($usuario->roles as $rol)
-                    <li class="flex items-center justify-between gap-3 py-2">
-                        <span>{{ $rol->nombre }}</span>
+                    <li>
+                        <span class="flex items-center gap-2 font-medium text-noche-900">
+                            <x-icono nombre="escudo" class="h-4 w-4 text-petroleo-600" /> {{ $rol->nombre }}
+                        </span>
                         @can('usuarios.retirar_roles')
                             <form method="POST" action="{{ route('panel.retirar', [$usuario, $rol]) }}">
                                 @csrf @method('DELETE')
-                                <x-boton variante="peligro" aria-label="Retirar {{ $rol->nombre }}">Retirar</x-boton>
+                                <button class="accion-tabla accion-peligro" aria-label="Retirar {{ $rol->nombre }}">Retirar</button>
                             </form>
                         @endcan
                     </li>
-                @empty <li>Sin roles</li> @endforelse
+                @empty
+                    <li class="text-slate-500">Sin roles</li>
+                @endforelse
             </ul>
+
             @can('usuarios.asignar_roles')
                 @if ($disponibles->isNotEmpty())
-                    <form method="POST" action="{{ route('panel.asignar', $usuario) }}" class="mt-4 flex flex-wrap items-end gap-3">
+                    <form method="POST" action="{{ route('panel.asignar', $usuario) }}" class="mt-4 border-t border-fondo-100 pt-4">
                         @csrf
-                        <label class="block text-sm">Rol para asignar
-                            <select name="role_id" required class="mt-1 block rounded-xl border border-fondo-300 bg-white px-3 py-2">
+                        <label for="role_id" class="mb-1 block text-sm text-slate-600">Rol para asignar</label>
+                        <div class="flex gap-2">
+                            <select id="role_id" name="role_id" required class="min-w-0 flex-1 rounded-xl border border-fondo-300 bg-white px-3 py-2 text-sm focus:border-petroleo-500 focus:ring-2 focus:ring-petroleo-100 focus:outline-none">
                                 <option value="">Selecciona un rol</option>
                                 @foreach ($disponibles as $rol)
                                     <option value="{{ $rol->id }}" @selected(old('role_id') == $rol->id)>{{ $rol->nombre }}</option>
                                 @endforeach
                             </select>
-                            @error('role_id') <span class="text-red-600">{{ $message }}</span> @enderror
-                        </label>
-                        <x-boton>Asignar rol</x-boton>
+                            <x-boton>Asignar</x-boton>
+                        </div>
+                        @error('role_id') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
                     </form>
                 @endif
             @endcan
-        </x-tarjeta>
-        <x-tarjeta titulo="Permisos efectivos">
+        </section>
+
+        {{-- Permisos efectivos --}}
+        <section class="detalle-tarjeta lg:col-span-2">
+            <h2 class="text-lg font-semibold text-noche-900">Permisos efectivos</h2>
+            <p class="mb-3 text-sm text-slate-500">Lo que esta cuenta puede hacer, y qué rol se lo concede.</p>
             @forelse ($origenes as $modulo => $grupos)
-                <h3 class="mt-4 font-semibold text-petroleo-700">{{ ucfirst($modulo) }}</h3>
-                <dl class="divide-y divide-slate-100 text-sm">
-                    @foreach ($grupos as $grupo)
-                        <div class="grid gap-1 py-2 sm:grid-cols-2">
-                            <dt><span class="font-semibold">{{ $grupo->first()['permiso']->codigo }}</span> · {{ $grupo->first()['permiso']->nombre }}</dt>
-                            <dd>Concedido por {{ $grupo->pluck('rol')->implode(', ') }}</dd>
-                        </div>
-                    @endforeach
-                </dl>
-            @empty <p>Esta cuenta carece de permisos efectivos.</p> @endforelse
-        </x-tarjeta>
+                <div class="grupo-permisos">
+                    <h3>{{ ucfirst($modulo) }}</h3>
+                    <dl>
+                        @foreach ($grupos as $grupo)
+                            <div>
+                                <dt>
+                                    <code>{{ $grupo->first()['permiso']->codigo }}</code>
+                                    <span>{{ $grupo->first()['permiso']->nombre }}</span>
+                                </dt>
+                                <dd>Concedido por {{ $grupo->pluck('rol')->implode(', ') }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                </div>
+            @empty
+                <p class="text-sm text-slate-500">Esta cuenta carece de permisos efectivos.</p>
+            @endforelse
+        </section>
     </div>
 @endsection

@@ -9,24 +9,27 @@
         $eliminar = ! $maqueta && Gate::check(\App\Support\NavegacionEconomica::BORRADO);
     @endphp
 
-    <div class="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <p class="max-w-2xl text-slate-600">
-            Cada alternativa debe tener al menos dos cotizaciones de proveedores distintos. El costo inicial
-            de la evaluación sale de la cotización.
-        </p>
+    <x-encabezado-modulo icono="alternativas" titulo="Alternativas de inversión">
+        <x-slot:descripcion>Cada alternativa debe tener al menos dos cotizaciones de proveedores distintos. El costo inicial de la evaluación sale de la cotización y su evidencia.</x-slot:descripcion>
         @if (! $maqueta)
             @can('alternativas.crear')
                 <x-boton :href="route('alternativas.create')">+ Nueva alternativa</x-boton>
             @endcan
         @endif
-    </div>
+    </x-encabezado-modulo>
 
     @unless ($maqueta)
-        <form method="GET" action="{{ route('alternativas.index') }}" class="mb-6 flex items-end gap-3">
-            <label>Buscar proveedor
-                <input name="proveedor" value="{{ $proveedor }}" maxlength="255" class="block rounded border px-3 py-2">
-            </label>
+        <form method="GET" action="{{ route('alternativas.index') }}" class="buscador mb-6" role="search">
+            <label for="proveedor" class="sr-only">Buscar proveedor</label>
+            <div class="buscador-campo">
+                <x-icono nombre="buscar" class="h-5 w-5 text-slate-400" />
+                <input id="proveedor" name="proveedor" value="{{ $proveedor }}" maxlength="255"
+                       placeholder="Buscar por proveedor, por ejemplo: Soluciones Centroamérica">
+            </div>
             <x-boton>Buscar</x-boton>
+            @if (filled($proveedor))
+                <x-boton variante="secundario" :href="route('alternativas.index')">Limpiar</x-boton>
+            @endif
         </form>
     @endunless
 
@@ -39,77 +42,85 @@
                 $maximo = $a->cotizaciones->max('monto');
             @endphp
 
-            <x-tarjeta class="flex flex-col">
-                <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <p class="text-sm font-semibold text-slate-500">Alternativa {{ $a->codigo }}</p>
-                        <h2 class="text-lg font-semibold">{{ $a->nombre }}</h2>
+                        <article class="alt-tarjeta">
+                {{-- Encabezado --}}
+                <div class="flex items-start gap-4">
+                    <span class="alt-codigo">{{ $a->codigo }}</span>
+                    <div class="min-w-0 flex-1">
+                        <h2 class="text-lg leading-snug font-semibold text-noche-900">{{ $a->nombre }}</h2>
+                        @if (($proveedor ?? '') !== '')
+                            <p class="alt-estado">{{ $total }} coincidencias</p>
+                        @else
+                            <p @class(['alt-estado', 'alt-estado-ok' => $proveedores >= 2, 'alt-estado-pendiente' => $proveedores < 2])>
+                                {{ $total }} cotizaciones · {{ $proveedores }} proveedores
+                            </p>
+                        @endif
                     </div>
-                    @if (($proveedor ?? '') !== '')
-                        <x-insignia>{{ $total }} coincidencias</x-insignia>
-                    @else
-                        <x-insignia :color="$proveedores >= 2 ? 'verde' : 'ambar'">{{ $total }} cotizaciones · {{ $proveedores }} proveedores</x-insignia>
-                    @endif
                 </div>
 
-                <p class="mt-2 text-sm text-slate-600">{{ $a->descripcion }}</p>
+                @if ($a->descripcion)
+                    <p class="mt-3 text-sm leading-relaxed text-slate-600">{{ $a->descripcion }}</p>
+                @endif
 
                 {{-- Supuestos de la alternativa --}}
-                <dl class="mt-4 grid grid-cols-2 gap-3 rounded bg-fondo-100 p-4 text-sm sm:grid-cols-4">
+                <dl class="alt-supuestos">
                     <div>
-                        <dt class="text-slate-500">Vida útil</dt>
-                        <dd class="font-medium">{{ $a->vida_util }} años</dd>
+                        <dt>Vida útil</dt>
+                        <dd>{{ $a->vida_util }} años</dd>
                     </div>
                     <div>
-                        <dt class="text-slate-500">Salvamento</dt>
-                        <dd class="font-medium">{{ (float) $a->porcentaje_salvamento }} %</dd>
+                        <dt>Salvamento</dt>
+                        <dd>{{ (float) $a->porcentaje_salvamento }} %</dd>
                     </div>
                     <div>
-                        <dt class="text-slate-500">Costo anual</dt>
-                        <dd class="font-medium">${{ number_format($a->costos_anuales, 2) }}</dd>
+                        <dt>Costo anual</dt>
+                        <dd>${{ number_format($a->costos_anuales, 2) }}</dd>
                     </div>
                     <div>
-                        <dt class="text-slate-500">Ahorro anual</dt>
-                        <dd class="font-medium">${{ number_format($a->ingresos_anuales, 2) }}</dd>
+                        <dt>Ahorro anual</dt>
+                        <dd>${{ number_format($a->ingresos_anuales, 2) }}</dd>
                     </div>
                 </dl>
 
                 {{-- Cotizaciones --}}
-                <table class="mt-4 w-full text-sm">
-                    <tbody class="divide-y divide-slate-100">
-                        @foreach ($a->cotizaciones as $c)
-                            <tr>
-                                <td class="py-2 pr-2 font-semibold">{{ $c->codigo }}</td>
-                                <td class="py-2 pr-2">{{ $c->proveedor }}</td>
-                                <td class="py-2 text-right">${{ number_format($c->monto, 2) }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+                <p class="alt-subtitulo">Cotizaciones</p>
+                <ul class="alt-cotizaciones">
+                    @foreach ($a->cotizaciones as $c)
+                        <li>
+                            <span class="alt-cotizacion-codigo">{{ $c->codigo }}</span>
+                            <span class="min-w-0 flex-1 truncate">{{ $c->proveedor }}</span>
+                            @if ($total >= 2 && (float) $c->monto === (float) $minimo)
+                                <span class="alt-menor">Menor</span>
+                            @endif
+                            <span class="font-semibold tabular-nums">${{ number_format($c->monto, 2) }}</span>
+                        </li>
+                    @endforeach
+                </ul>
 
-                @if ($total >= 2)
-                    <p class="mt-2 text-xs text-slate-500">
-                        Rango de inversión: ${{ number_format($minimo, 2) }} a ${{ number_format($maximo, 2) }}
-                        (diferencia ${{ number_format($maximo - $minimo, 2) }})
+                {{-- Pie: rango y acciones --}}
+                <div class="alt-pie">
+                    <p class="text-xs text-slate-500">
+                        @if ($total >= 2)
+                            Rango ${{ number_format($minimo, 2) }} – ${{ number_format($maximo, 2) }}
+                            · diferencia ${{ number_format($maximo - $minimo, 2) }}
+                        @endif
                     </p>
-                @endif
-
-                {{-- Acciones --}}
-                <div class="mt-auto flex flex-wrap items-center gap-3 pt-5">
-                    <x-boton :href="$maqueta ? route('maqueta.alternativas.ver', $a->codigo) : route('alternativas.show', $a->id)">Ver detalle</x-boton>
-                    @if ($editar)
-                        <x-boton :href="route('alternativas.edit', $a->id)" variante="secundario">Editar</x-boton>
-                    @endif
-                    @if ($eliminar)
-                        <form method="POST" action="{{ route('alternativas.destroy', $a->id) }}"
-                              onsubmit="return confirm('¿Eliminar esta alternativa y sus cotizaciones?')">
-                            @csrf
-                            @method('DELETE')
-                            <button class="text-sm text-red-600 hover:underline">Eliminar</button>
-                        </form>
-                    @endif
+                    <div class="flex items-center gap-2">
+                        @if ($eliminar)
+                            <form method="POST" action="{{ route('alternativas.destroy', $a->id) }}"
+                                  onsubmit="return confirm('¿Eliminar esta alternativa y sus cotizaciones?')">
+                                @csrf
+                                @method('DELETE')
+                                <button class="alt-eliminar">Eliminar</button>
+                            </form>
+                        @endif
+                        @if ($editar)
+                            <x-boton :href="route('alternativas.edit', $a->id)" variante="secundario">Editar</x-boton>
+                        @endif
+                        <x-boton :href="$maqueta ? route('maqueta.alternativas.ver', $a->codigo) : route('alternativas.show', $a->id)">Ver detalle</x-boton>
+                    </div>
                 </div>
-            </x-tarjeta>
+            </article>
         @empty
             <x-tarjeta class="lg:col-span-2">
                 <p class="text-slate-500">{{ ($proveedor ?? '') !== '' ? 'No hay cotizaciones para ese proveedor.' : 'Todavía no hay alternativas registradas.' }}</p>
