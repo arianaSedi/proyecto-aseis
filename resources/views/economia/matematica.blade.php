@@ -142,7 +142,7 @@
                         @if ($unidad == '%')
                             {{ number_format($resultado, 4) }} %
                         @else
-                            {{ number_format($resultado, 2) }} %
+                            {{ $unidad . number_format($resultado, 2) }}
                         @endif
                     </p>
 

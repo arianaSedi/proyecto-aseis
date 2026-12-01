@@ -163,6 +163,7 @@
             </p>
         </x-tarjeta>
         
+        @include('evaluacion._analisis')
         @include('evaluacion._memoria')
     @endif
 @endsection
