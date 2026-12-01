@@ -82,7 +82,7 @@
                        class="w-full rounded border border-fondo-300 px-3 py-2">
             </label>
 
-            <div id="camposConversion" class="hidden space-y-4">
+            <div id="camposConversion" class="space-y-4" hidden>
                 @php
                     $frecuencias = [
                         1 => 'Anual',
@@ -138,17 +138,17 @@
             @isset($resultado)
                 <div class="rounded-2xl bg-white p-6 shadow">
                     <p class="text-sm uppercase tracking-wide text-slate-500">{{ $concepto }}</p>
-                    <p class="mt-2 text-4xl font-bold text-slate-900">
+                    <p class="mt-2 text-4xl font-bold text-noche-900">
                         @if ($unidad == '%')
                             {{ number_format($resultado, 4) }} %
                         @else
-                            ${{ number_format($resultado, 2) }}
+                            {{ number_format($resultado, 2) }} %
                         @endif
                     </p>
 
                     <div class="mt-6 rounded bg-fondo-100 p-4">
                         <p class="text-sm text-slate-500">Fórmula</p>
-                        <p class="font-mono text-lg">{{ $formula }}</p>
+                        @include('economia.formula')
                     </div>
 
                                         
@@ -221,7 +221,7 @@
                 </div>
             @else
                 <div class="flex h-full min-h-48 items-center justify-center rounded-2xl border-2 border-dashed border-fondo-300 p-6 text-center text-slate-500">
-                    Elige una operación, escribe los datos y presiona <strong class="mx-1">Calcular</strong> para ver el resultado.
+                                        <p>Elige una operación, escribe los datos y presiona <strong>Calcular</strong> para ver el resultado.</p>
                 </div>
             @endisset
         </div>
@@ -235,6 +235,7 @@
     <script>
         (function () {
             const operacion = document.getElementById('operacion');
+            const periodos = document.getElementById('periodos');
 
             const etiquetas = {
                 simple: 'Capital inicial ($)',
@@ -254,20 +255,15 @@
 
                 const conversion = efectiva || nominal || equivalente;
 
-                document.getElementById('periodos').required = !equivalente;
-                document.getElementById('periodos').disabled = equivalente;
+                periodos.required = !equivalente;
+                periodos.disabled = equivalente;
 
                 document.getElementById('capital').disabled = conversion;
                 document.getElementById('capital').required = !conversion;
 
-                document.getElementById('campoCapital').style.display =
-                    conversion ? 'none' : 'block';
-
-                document.getElementById('camposConversion').style.display =
-                    equivalente ? 'block' : 'none';
-
-                document.getElementById('periodos').closest('label').style.display =
-                    equivalente ? 'none' : 'block';
+                document.getElementById('campoCapital').hidden = conversion;
+                document.getElementById('camposConversion').hidden = !equivalente;
+                periodos.closest('label').hidden = equivalente;
 
                 document.getElementById('labelCapital').textContent =
                     etiquetas[operacion.value] || 'Capital ($)';

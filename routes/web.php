@@ -15,6 +15,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [SesionController::class, 'destroy'])->name('logout');
 
     require __DIR__.'/economia.php';
+    require __DIR__.'/contabilidad.php';
     require __DIR__.'/maquetas.php';
     require __DIR__.'/administracion.php';
 });
+

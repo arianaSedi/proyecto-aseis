@@ -6,7 +6,7 @@
     <title>@yield('titulo', 'Inicio') · ASEIS</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen bg-fondo-200 text-noche-900">
+<body class="interfaz-aseis min-h-screen bg-fondo-200 text-noche-900">
     @php
         $iconos = [
             'inicio' => 'M3 11l9-8 9 8M5 10v10h14V10',
@@ -16,11 +16,16 @@
             'depreciacion' => 'M3 7l6 6 4-4 8 8M21 11v6h-6',
             'impuestos' => 'M19 5L5 19M7 7h.01M17 17h.01',
             'reemplazo' => 'M4 4v6h6M20 20v-6h-6M5.5 15a7 7 0 0 0 12 2.5M18.5 9a7 7 0 0 0-12-2.5',
+            'contabilidad' => 'M5 4h14v16H5zM9 8h6M9 12h6M9 16h3',
+            'costos' => 'M3 12l9-9h9v9l-9 9zM16 8h.01',
         ];
         $modulos ??= \App\Support\NavegacionEconomica::modulos();
         $secciones = ['General' => ['inicio' => ['Inicio', 'inicio']]];
         if ($modulos) {
             $secciones['Ingeniería económica'] = $modulos;
+        }
+        if ($modulosContables = \App\Support\NavegacionContable::modulos()) {
+            $secciones['Sistemas contables'] = $modulosContables;
         }
     @endphp
 
@@ -30,14 +35,9 @@
         <aside id="menuLateral"
                class="sin-scroll fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col overflow-y-auto bg-noche-900 text-slate-300 transition-transform
                       lg:sticky lg:top-0 lg:h-screen lg:translate-x-0">
-            <div class="flex items-center gap-3 rounded-b-3xl bg-petroleo-700 px-6 py-5">
-                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-4 border-white/80 bg-petroleo-500 font-bold text-white">
-                    AS
-                </div>
-                <div>
-                    <p class="font-semibold text-white">ASEIS</p>
-                    <p class="text-xs text-petroleo-100">Decisión de inversión</p>
-                </div>
+            <div class="brand-row">
+                <a href="{{ route('inicio') }}" aria-label="ASEIS · Inicio"><img src="{{ asset('brand/aseis-azul.png') }}" alt="ASEIS, Universidad de El Salvador"></a>
+                <button id="cerrarMenu" type="button" aria-label="Cerrar menú" class="lg:hidden">×</button>
             </div>
 
             <nav class="flex-1 space-y-4 py-5 pr-0 pl-4 text-sm">
@@ -46,7 +46,9 @@
                         <p class="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{{ $titulo }}</p>
                         @foreach ($items as $ruta => [$nombre, $icono])
                             @php
-                                $activo = request()->routeIs($ruta) || ($icono === 'alternativas' && request()->routeIs('alternativas.*', 'cotizaciones.edit', 'maqueta.alternativas*'));
+                                $activo = request()->routeIs($ruta, $ruta.'.*')
+                                    || ($icono === 'alternativas' && request()->routeIs('alternativas.*', 'cotizaciones.edit', 'maqueta.alternativas*'))
+                                    || (in_array($icono, ['contabilidad', 'costos'], true) && request()->routeIs($icono.'.*'));
                             @endphp
                             <a href="{{ route($ruta) }}"
                                @if ($activo) aria-current="page" @endif
@@ -54,7 +56,7 @@
                                 <svg aria-hidden="true" class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
                                     <path d="{{ $iconos[$icono] }}" />
                                 </svg>
-                                <span>{{ $nombre }}</span>
+                                <span class="flex-1 truncate">{{ $nombre }}</span>
                             </a>
                         @endforeach
                     </div>
@@ -62,20 +64,23 @@
                 @canany(['usuarios.ver', 'usuarios.crear', 'roles.ver', 'permisos.ver', 'historial.ver'])
                     <div>
                         <p class="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Administración</p>
-                        <a href="{{ route('panel.inicio') }}" class="block rounded-l-full px-3 py-2 {{ request()->routeIs('panel.*') ? 'bg-fondo-200 font-semibold text-petroleo-700' : 'hover:bg-white/10 hover:text-white' }}">Usuarios y roles</a>
+                        <a href="{{ route('panel.inicio') }}" @if (request()->routeIs('panel.*')) aria-current="page" @endif
+                           class="flex items-center rounded-l-full px-3 py-2 {{ request()->routeIs('panel.*') ? 'bg-fondo-200 font-semibold text-petroleo-700' : 'hover:bg-white/10 hover:text-white' }}">Usuarios y roles</a>
                     </div>
                 @endcanany
             </nav>
+            <div class="sidebar-foot"><img src="{{ asset('brand/aseis-blanco.png') }}" alt="ASEIS" width="78"><span>Decisión de inversión</span></div>
         </aside>
 
         {{-- Contenido --}}
-       <div class="flex min-w-0 flex-1 flex-col">
+        <div id="contenidoSistema" class="flex min-w-0 flex-1 flex-col">
             <header class="flex items-center gap-3 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-                <button id="botonMenu" type="button" class="rounded-xl bg-white p-2 shadow-sm lg:hidden" aria-label="Abrir menú">
+                <button id="botonMenu" type="button" class="rounded-xl bg-white p-2 shadow-sm lg:hidden" aria-label="Abrir menú" aria-controls="menuLateral" aria-expanded="false">
                     <svg class="h-6 w-6 text-petroleo-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" />
                     </svg>
                 </button>
+                <span class="crumb">Espacio de trabajo <b>/</b></span>
                 <h1 class="text-xl font-semibold text-noche-900 sm:text-2xl">@yield('titulo', 'Inicio')</h1>
                 @auth
                     <form method="POST" action="{{ route('logout') }}" class="ml-auto flex min-w-0 items-center gap-3">
@@ -84,7 +89,7 @@
                         <x-boton variante="secundario" class="shrink-0">Cerrar sesión</x-boton>
                     </form>
                 @else
-                    @unless (request()->routeIs('login', 'login.store'))
+                    @unless (request()->routeIs('inicio', 'login', 'login.store'))
                         <x-boton :href="route('login')" class="ml-auto shrink-0">Iniciar sesión</x-boton>
                     @endunless
                 @endauth
@@ -120,12 +125,28 @@
             const menu = document.getElementById('menuLateral');
             const fondo = document.getElementById('fondoMenu');
             const boton = document.getElementById('botonMenu');
+            const cerrar = document.getElementById('cerrarMenu');
+            const contenido = document.getElementById('contenidoSistema');
+            const escritorio = matchMedia('(min-width: 64rem)');
 
             function alternar(abrir) {
+                const devolverFoco = !abrir && !escritorio.matches && menu.contains(document.activeElement);
+                boton.setAttribute('aria-expanded', String(abrir));
+                menu.inert = !abrir && !escritorio.matches;
+                contenido.inert = abrir;
+                document.body.classList.toggle('overflow-hidden', abrir);
                 menu.classList.toggle('-translate-x-full', !abrir);
                 fondo.classList.toggle('hidden', !abrir);
+                if (abrir) cerrar.focus();
+                else if (devolverFoco) boton.focus();
             }
 
+            alternar(false);
+            cerrar.addEventListener('click', () => alternar(false));
+            escritorio.addEventListener('change', () => alternar(false));
+            document.addEventListener('keydown', (evento) => {
+                if (evento.key === 'Escape' && boton.getAttribute('aria-expanded') === 'true') alternar(false);
+            });
             boton.addEventListener('click', () => alternar(true));
             fondo.addEventListener('click', () => alternar(false));
         })();

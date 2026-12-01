@@ -94,10 +94,8 @@
                 @foreach ($resultados as $r)
                     <div class="flex items-center gap-3 text-sm">
                         <span class="w-8 font-semibold">{{ $r->codigo }}</span>
-                        <div class="h-6 flex-1 rounded bg-slate-100">
-                            <div class="h-6 rounded {{ $r->vpn >= 0 ? 'bg-emerald-500' : 'bg-red-400' }}"
-                                 style="width: {{ max(abs($r->vpn) / $maxVpn * 100, 1) }}%"></div>
-                        </div>
+                        <meter class="barra-medida barra-vpn {{ $r->vpn >= 0 ? 'barra-vpn-positivo' : 'barra-vpn-negativo' }}"
+                               max="{{ $maxVpn }}" value="{{ max(abs($r->vpn), $maxVpn / 100) }}" aria-hidden="true"></meter>
                         <span class="w-24 text-right font-medium">{{ $dinero($r->vpn) }}</span>
                     </div>
                 @endforeach
@@ -164,5 +162,7 @@
                 <a href="{{ route(request()->routeIs('maqueta.*') ? 'maqueta.alternativas' : 'alternativas.index') }}" class="text-blue-600 hover:underline">Alternativas</a>.
             </p>
         </x-tarjeta>
+        
+        @include('evaluacion._memoria')
     @endif
 @endsection
