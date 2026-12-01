@@ -31,7 +31,9 @@
         ];
     @endphp
 
-    <p class="mb-6 text-slate-600">Calculadora de intereses, tasas y equivalencias económicas.</p>
+    <x-encabezado-modulo icono="matematica" titulo="Matemática financiera">
+        <x-slot:descripcion>Calculadora de intereses, factores de anualidad y equivalencias de tasas. Muestra la fórmula y los datos usados para contrastarlos con la memoria de cálculo manual.</x-slot:descripcion>
+    </x-encabezado-modulo>
 
     @if (! $puedeCalcular)
         <x-tarjeta titulo="Operaciones disponibles en la calculadora" subtitulo="Tu cuenta puede consultar el módulo. Para realizar un cálculo necesitas permiso de cálculo.">
@@ -136,92 +138,71 @@
         {{-- Resultado --}}
         <div class="lg:col-span-3">
             @isset($resultado)
-                <div class="rounded-2xl bg-white p-6 shadow">
-                    <p class="text-sm uppercase tracking-wide text-slate-500">{{ $concepto }}</p>
-                    <p class="mt-2 text-4xl font-bold text-noche-900">
-                        @if ($unidad == '%')
-                            {{ number_format($resultado, 4) }} %
-                        @else
-                            {{ number_format($resultado, 2) }} %
-                        @endif
-                    </p>
-
-                    <div class="mt-6 rounded bg-fondo-100 p-4">
-                        <p class="text-sm text-slate-500">Fórmula</p>
-                        @include('economia.formula')
+                @php
+                    $esConversion = in_array($datos['operacion'], ['efectiva', 'nominal', 'equivalente']);
+                    $etiquetaTasa = match ($datos['operacion']) {
+                        'efectiva' => 'Tasa nominal anual',
+                        'nominal' => 'Tasa efectiva anual',
+                        'equivalente' => 'Tasa efectiva de origen',
+                        default => 'Tasa (i)',
+                    };
+                @endphp
+                <div class="resultado-calculo">
+                    <div class="resultado-cabecera">
+                        <p class="resultado-etiqueta">{{ $concepto }}</p>
+                        <p class="resultado-valor">
+                            @if ($unidad == '%')
+                                {{ number_format($resultado, 4) }} <span>%</span>
+                            @else
+                                ${{ number_format($resultado, 2) }}
+                            @endif
+                        </p>
                     </div>
 
-                                        
-                    <div class="mt-4">
-                        <p class="mb-2 text-sm text-slate-500">Datos introducidos por el usuario</p>
+                    <div class="resultado-seccion">
+                        <p class="resultado-subtitulo">Fórmula aplicada</p>
+                        <div class="resultado-formula">
+                            @include('economia.formula')
+                        </div>
+                    </div>
 
-                        <dl class="grid grid-cols-2 gap-y-1 text-sm sm:grid-cols-3">
-
-                            @if (!in_array($datos['operacion'], ['efectiva', 'nominal', 'equivalente']))
+                    <div class="resultado-seccion">
+                        <p class="resultado-subtitulo">Datos introducidos</p>
+                        <dl class="resultado-datos">
+                            @unless ($esConversion)
                                 <div>
-                                    <dt class="text-slate-500">Monto</dt>
-                                    <dd class="font-medium">
-                                        ${{ number_format((float) ($datos['capital'] ?? 0), 2) }}
-                                    </dd>
+                                    <dt>Monto</dt>
+                                    <dd>${{ number_format((float) ($datos['capital'] ?? 0), 2) }}</dd>
                                 </div>
-                            @endif
+                            @endunless
 
                             <div>
-                                <dt class="text-slate-500">
-                                    @switch($datos['operacion'])
-                                        @case('efectiva')
-                                            Tasa nominal anual
-                                            @break
-                                        @case('nominal')
-                                            Tasa efectiva anual
-                                            @break
-                                        @case('equivalente')
-                                            Tasa efectiva de origen
-                                            @break
-                                        @default
-                                            Tasa (i)
-                                    @endswitch
-                                </dt>
-
-                                <dd class="font-medium">
-                                    {{ $datos['tasa'] }} %
-                                </dd>
+                                <dt>{{ $etiquetaTasa }}</dt>
+                                <dd>{{ $datos['tasa'] }} %</dd>
                             </div>
 
                             @if ($datos['operacion'] === 'equivalente')
                                 <div>
-                                    <dt class="text-slate-500">Período de origen</dt>
-                                    <dd class="font-medium">
-                                        {{ $frecuencias[$datos['frecuencia_origen']] }}
-                                    </dd>
+                                    <dt>Período de origen</dt>
+                                    <dd>{{ $frecuencias[$datos['frecuencia_origen']] }}</dd>
                                 </div>
-
                                 <div>
-                                    <dt class="text-slate-500">Período de destino</dt>
-                                    <dd class="font-medium">
-                                        {{ $frecuencias[$datos['frecuencia_destino']] }}
-                                    </dd>
+                                    <dt>Período de destino</dt>
+                                    <dd>{{ $frecuencias[$datos['frecuencia_destino']] }}</dd>
                                 </div>
                             @else
                                 <div>
-                                    <dt class="text-slate-500">
-                                        {{ in_array($datos['operacion'], ['efectiva', 'nominal'])
-                                            ? 'Capitalizaciones por año'
-                                            : 'Períodos (n)' }}
-                                    </dt>
-
-                                    <dd class="font-medium">
-                                        {{ $datos['periodos'] }}
-                                    </dd>
+                                    <dt>{{ in_array($datos['operacion'], ['efectiva', 'nominal']) ? 'Capitalizaciones por año' : 'Períodos (n)' }}</dt>
+                                    <dd>{{ $datos['periodos'] }}</dd>
                                 </div>
                             @endif
-
                         </dl>
                     </div>
                 </div>
             @else
-                <div class="flex h-full min-h-48 items-center justify-center rounded-2xl border-2 border-dashed border-fondo-300 p-6 text-center text-slate-500">
-                                        <p>Elige una operación, escribe los datos y presiona <strong>Calcular</strong> para ver el resultado.</p>
+                <div class="resultado-vacio">
+                    <x-icono nombre="matematica" class="h-8 w-8 text-slate-300" />
+                    <p>Elige una operación, escribe los datos y presiona <strong>Calcular</strong> para ver el resultado.</p>
                 </div>
             @endisset
         </div>
