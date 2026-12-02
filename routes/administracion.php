@@ -11,7 +11,11 @@ Route::prefix('admin/panel')->name('panel.')->where(['usuario' => '[0-9]+', 'rol
         Route::get('historial', 'historial')->can('historial.ver')->name('historial');
         Route::get('usuarios', 'usuarios')->can('usuarios.ver')->name('usuarios');
         Route::view('usuarios/crear', 'admin.crear')->can('usuarios.crear')->name('crear');
-        Route::post('usuarios', 'crear')->can('usuarios.crear')->name('guardar');
+        Route::post('usuarios/codigo', 'enviarCodigoAlta')->can('usuarios.crear')
+            ->middleware('throttle:5,10,alta-codigo')->block(120, 10)->name('enviar-codigo');
+        Route::post('usuarios/cancelar', 'cancelarAlta')->can('usuarios.crear')
+            ->block(120, 10)->name('cancelar-alta');
+        Route::post('usuarios', 'crear')->can('usuarios.crear')->block(120, 10)->name('guardar');
         Route::get('usuarios/{usuario}', 'usuario')->can('usuarios.ver')->name('usuario');
         Route::patch('usuarios/{usuario}/estado', 'cambiarEstado')->can('usuarios.gestionar_estado')->name('estado');
         Route::post('usuarios/{usuario}/roles', 'asignar')->can('usuarios.asignar_roles')->name('asignar');

@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToPriorityList(AuthenticatesRequests::class, ValidateCsrfToken::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash('codigo_verificacion');
         $exceptions->render(function (PostTooLargeException $e, Request $request) {
             $mensaje = 'La carga supera el tamaño permitido. Adjunta una evidencia de hasta 10 MB.';
             return $request->expectsJson()

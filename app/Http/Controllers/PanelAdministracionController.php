@@ -11,6 +11,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -39,35 +42,106 @@ class PanelAdministracionController extends Controller
         return view('admin.usuarios', compact('usuarios', 'buscar'));
     }
 
+    private function reglasCorreoAlta(): array
+    {
+        return ['bail', 'required', 'email', 'max:255', Rule::unique(User::class, 'email')];
+    }
+
+    private const MENSAJES_CORREO_ALTA = [
+        'email.required' => 'Introduce un correo.',
+        'email.email' => 'Introduce un correo válido.',
+        'email.max' => 'El correo admite hasta :max caracteres.',
+        'email.unique' => 'Ya existe una cuenta con ese correo.',
+    ];
+
+    public function enviarCodigoAlta(Request $request)
+    {
+        $correo = $request->validate(['email' => $this->reglasCorreoAlta()], self::MENSAJES_CORREO_ALTA)['email'];
+        $codigo = str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT);
+        $mailer = config('mail.default');
+        if (config("mail.mailers.$mailer.transport") === 'log') {
+            $mailer = 'array';
+        }
+
+        try {
+            Mail::mailer($mailer)->raw(
+                "Tu código para confirmar el alta en ASEIS es $codigo. Vence en 10 minutos.",
+                fn ($mensaje) => $mensaje->to($correo)->subject('Código de verificación de ASEIS'),
+            );
+        } catch (\Throwable $error) {
+            Log::warning('No se pudo enviar el código de alta de ASEIS.', ['tipo' => $error::class]);
+
+            return to_route('panel.crear')->withInput(['email' => $correo])
+                ->withErrors(['email' => 'No se pudo enviar el código. Inténtalo de nuevo.']);
+        }
+
+        $request->session()->put('verificacion_alta', [
+            'correo' => $correo,
+            'hash' => Hash::make($codigo),
+            'vence' => now()->addMinutes(10)->timestamp,
+            'intentos' => 0,
+        ]);
+
+        return to_route('panel.crear')->with('ok', 'Enviamos el código de verificación.');
+    }
+
+    public function cancelarAlta(Request $request)
+    {
+        $request->session()->forget('verificacion_alta');
+
+        return to_route(Gate::allows('usuarios.ver') ? 'panel.usuarios' : 'inicio')
+            ->with('ok', 'Creación de cuenta cancelada.');
+    }
+
     public function crear(Request $request)
     {
         $datos = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['bail', 'required', 'email', 'max:255', Rule::unique(User::class, 'email')],
+            'email' => $this->reglasCorreoAlta(),
+            'codigo_verificacion' => ['bail', 'required', 'string', 'regex:/\A[0-9]{8}\z/'],
             'password' => ['bail', 'required', 'string', 'confirmed', Password::defaults()],
             'roles' => ['prohibited'],
-        ], [
+        ], self::MENSAJES_CORREO_ALTA + [
             'name.required' => 'Introduce un nombre.', 'name.string' => 'Introduce un nombre válido.',
-            'name.max' => 'El nombre admite hasta :max caracteres.', 'email.required' => 'Introduce un correo.',
-            'email.email' => 'Introduce un correo válido.', 'email.max' => 'El correo admite hasta :max caracteres.',
-            'email.unique' => 'Ya existe una cuenta con ese correo.', 'password.required' => 'Introduce una contraseña.',
+            'name.max' => 'El nombre admite hasta :max caracteres.',
+            'codigo_verificacion.required' => 'Introduce el código que enviamos por correo.',
+            'codigo_verificacion.string' => 'Introduce un código de ocho dígitos.',
+            'codigo_verificacion.regex' => 'Introduce un código de ocho dígitos.',
+            'password.required' => 'Introduce una contraseña.',
             'password.confirmed' => 'La confirmación debe coincidir con la contraseña.',
             'password.string' => 'Introduce una contraseña válida.', 'password.min' => 'Usa al menos :min caracteres.',
             'roles.prohibited' => 'Los roles se asignan desde la ficha después de crear la cuenta.',
         ]);
-        $usuario = User::query()->createOrFirst(['email' => $datos['email']], ['name' => $datos['name'], 'password' => $datos['password']]);
-        if (! $usuario->wasRecentlyCreated) {
-            throw ValidationException::withMessages(['email' => 'Ya existe una cuenta con ese correo.']);
+        $sesion = $request->session();
+        $verificacion = $sesion->get('verificacion_alta');
+        if (! $verificacion || $verificacion['correo'] !== $datos['email']
+            || $verificacion['vence'] <= now()->timestamp || $verificacion['intentos'] >= 5) {
+            throw ValidationException::withMessages(['codigo_verificacion' => 'Solicita un código nuevo para este correo.']);
         }
+
+        if (! Hash::check($datos['codigo_verificacion'], $verificacion['hash'])) {
+            $verificacion['intentos']++;
+            $sesion->put('verificacion_alta', $verificacion);
+
+            throw ValidationException::withMessages(['codigo_verificacion' => 'El código de verificación es incorrecto.']);
+        }
+
+        $usuario = DB::transaction(function () use ($datos) {
+            $usuario = User::query()->createOrFirst(['email' => $datos['email']], [
+                'name' => $datos['name'], 'password' => $datos['password'],
+            ]);
+            if (! $usuario->wasRecentlyCreated) {
+                throw ValidationException::withMessages(['email' => 'Ya existe una cuenta con ese correo.']);
+            }
+
+            $usuario->markEmailAsVerified();
+
+            return $usuario;
+        });
+        $sesion->forget('verificacion_alta');
         $destino = Gate::allows('usuarios.ver') ? redirect()->route('panel.usuario', $usuario) : redirect()->route('panel.crear');
 
-        $mensaje = "Cuenta creada sin roles para {$usuario->email}.";
-        if ($usuario->sendEmailVerificationNotification()) {
-            return $destino->with('ok', $mensaje.' Se envió el correo de confirmación.');
-        }
-
-        return $destino->with('ok', $mensaje)
-            ->withErrors(['verificacion' => 'No se pudo enviar la confirmación. La persona puede solicitar otro enlace desde su perfil.']);
+        return $destino->with('ok', "Cuenta creada sin roles para {$usuario->email}.");
     }
 
     public function usuario(User $usuario)

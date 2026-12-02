@@ -19,37 +19,89 @@ class VerificacionCorreoTest extends TestCase
         config(['mail.default' => 'array', 'app.url' => 'http://localhost:8084']);
     }
 
-    public function test_envia_confirmacion_al_crear_la_cuenta_y_exige_que_la_confirme_su_titular(): void
+    private function iniciarAlta(): array
     {
         $this->seed(RbacSeeder::class);
         $administrador = User::factory()->create();
         $administrador->asignarRol(Role::where('codigo', Role::ADMINISTRADOR)->sole());
+        $this->actingAs($administrador)->from(route('panel.crear'));
 
-        $this->actingAs($administrador)->post(route('panel.guardar'), [
+        return [
             'name' => 'Cuenta de prueba',
             'email' => 'nueva@example.test',
             'password' => 'Contraseña de prueba',
             'password_confirmation' => 'Contraseña de prueba',
-        ])->assertRedirect();
+        ];
+    }
 
-        $usuario = User::where('email', 'nueva@example.test')->sole();
-        $correo = Mail::mailer('array')->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
-        $this->assertSame($usuario->email, $correo->getTo()[0]->getAddress());
-        $this->assertSame('Confirma tu correo de ASEIS', $correo->getSubject());
-        $vista = new \DOMDocument;
-        $vista->loadHTML($correo->getHtmlBody(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
-        $enlace = (new \DOMXPath($vista))->query('//a[normalize-space(.)="Confirmar correo"]')->item(0)->getAttribute('href');
-        $this->assertStringStartsWith('http://localhost:8084/verificar-correo/', $enlace);
-        $this->assertFalse($usuario->hasVerifiedEmail());
+    private function solicitarCodigo(string $email): string
+    {
+        $this->post(route('panel.enviar-codigo'), compact('email'))->assertRedirectToRoute('panel.crear')
+            ->assertSessionHasNoErrors();
+        $correo = Mail::mailer('array')->getSymfonyTransport()->messages()->last()->getOriginalMessage();
+        $this->assertSame($email, $correo->getTo()[0]->getAddress());
+        $this->assertSame('Código de verificación de ASEIS', $correo->getSubject());
+        $this->assertSame(1, preg_match('/[0-9]{8}/', $correo->getTextBody(), $coincidencias));
 
-        $this->get($enlace)->assertForbidden();
-        $this->assertFalse($usuario->fresh()->hasVerifiedEmail());
-        $this->actingAs($usuario)->get($enlace.'&modificado=1')->assertForbidden();
-        $this->get($enlace)->assertRedirectToRoute('perfil.mostrar');
-        $this->assertTrue($usuario->fresh()->hasVerifiedEmail());
+        return $coincidencias[0];
+    }
 
-        $this->actingAs($usuario->fresh())->post(route('verification.send'))->assertRedirectToRoute('perfil.mostrar');
+    public function test_cuenta_del_panel_exige_el_codigo_correcto_para_el_correo_y_lo_consume(): void
+    {
+        $datos = $this->iniciarAlta();
+        $this->post(route('panel.guardar'), $datos)->assertSessionHasErrors('codigo_verificacion');
+        $this->assertDatabaseMissing('users', ['email' => $datos['email']]);
+
+        $this->post(route('panel.enviar-codigo'), ['email' => auth()->user()->email])->assertSessionHasErrors('email');
+        $this->assertCount(0, Mail::mailer('array')->getSymfonyTransport()->messages());
+        $codigo = $this->solicitarCodigo($datos['email']);
+        $this->assertDatabaseMissing('users', ['email' => $datos['email']]);
+
+        $incorrecto = $codigo === '00000000' ? '11111111' : '00000000';
+        $this->post(route('panel.guardar'), $datos + ['codigo_verificacion' => $incorrecto])
+            ->assertSessionHasErrors('codigo_verificacion')->assertSessionMissing('_old_input.codigo_verificacion');
+        $this->post(route('panel.guardar'), ['email' => 'otro@example.test', 'codigo_verificacion' => $codigo] + $datos)
+            ->assertSessionHasErrors('codigo_verificacion');
+        $this->assertDatabaseCount('users', 1);
+
+        $this->post(route('panel.guardar'), $datos + ['codigo_verificacion' => $codigo])
+            ->assertSessionHasNoErrors()->assertSessionMissing('verificacion_alta');
+        $usuario = User::where('email', $datos['email'])->sole();
+        $this->assertTrue($usuario->hasVerifiedEmail());
         $this->assertCount(1, Mail::mailer('array')->getSymfonyTransport()->messages());
+    }
+
+    public function test_cancelar_el_alta_invalida_el_codigo_pendiente(): void
+    {
+        $datos = $this->iniciarAlta();
+        $this->get(route('panel.crear'))->assertOk()->assertSeeText('Cancelar');
+        $codigo = $this->solicitarCodigo($datos['email']);
+        $this->get(route('panel.crear'))->assertOk()->assertSeeText('Cancelar');
+
+        $this->post(route('panel.cancelar-alta'))->assertRedirectToRoute('panel.usuarios')
+            ->assertSessionMissing('verificacion_alta');
+        $this->post(route('panel.guardar'), $datos + ['codigo_verificacion' => $codigo])
+            ->assertSessionHasErrors('codigo_verificacion');
+        $this->assertDatabaseMissing('users', ['email' => $datos['email']]);
+    }
+
+    public function test_codigo_de_alta_vence_y_limita_los_intentos(): void
+    {
+        $datos = $this->iniciarAlta();
+        $codigo = $this->solicitarCodigo($datos['email']);
+        $this->travel(10)->minutes();
+        $this->post(route('panel.guardar'), $datos + ['codigo_verificacion' => $codigo])
+            ->assertSessionHasErrors('codigo_verificacion');
+
+        $codigo = $this->solicitarCodigo($datos['email']);
+        $incorrecto = $codigo === '00000000' ? '11111111' : '00000000';
+        for ($i = 0; $i < 5; $i++) {
+            $this->post(route('panel.guardar'), $datos + ['codigo_verificacion' => $incorrecto])
+                ->assertSessionHasErrors('codigo_verificacion');
+        }
+        $this->post(route('panel.guardar'), $datos + ['codigo_verificacion' => $codigo])
+            ->assertSessionHasErrors('codigo_verificacion');
+        $this->assertDatabaseCount('users', 1);
     }
 
     public function test_puede_reenviar_y_un_enlace_vencido_no_verifica_la_cuenta(): void

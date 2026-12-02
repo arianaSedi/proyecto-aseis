@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class PanelAdministracionTest extends TestCase
@@ -33,6 +34,17 @@ class PanelAdministracionTest extends TestCase
     private function cuenta(): array
     {
         return ['name' => 'Elena Rivera', 'email' => 'elena@example.test', 'password' => 'Clave de prueba', 'password_confirmation' => 'Clave de prueba'];
+    }
+
+    private function codigoAlta(): array
+    {
+        config(['mail.default' => 'array']);
+        $this->post(route('panel.enviar-codigo'), ['email' => $this->cuenta()['email']])
+            ->assertRedirectToRoute('panel.crear')->assertSessionHasNoErrors();
+        $correo = Mail::mailer('array')->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
+        preg_match('/[0-9]{8}/', $correo->getTextBody(), $codigo);
+
+        return ['codigo_verificacion' => $codigo[0]];
     }
 
     public function test_actualizacion_de_instalacion_existente_respeta_las_personalizaciones(): void
@@ -70,8 +82,10 @@ class PanelAdministracionTest extends TestCase
     public function test_recorrido_de_cuenta_asignaciones_y_todos_los_origenes(): void
     {
         $this->actingAs($this->admin)->get(route('panel.inicio'))->assertRedirect(route('panel.usuarios'));
+        $this->get(route('panel.crear'))->assertOk()->assertSee('Enviar código de verificación');
+        $codigo = $this->codigoAlta();
         $this->get(route('panel.crear'))->assertOk()->assertSee('Confirmar contraseña');
-        $this->post(route('panel.guardar'), $this->cuenta())->assertSessionHasNoErrors();
+        $this->post(route('panel.guardar'), $this->cuenta() + $codigo)->assertSessionHasNoErrors();
         $usuario = User::where('email', 'elena@example.test')->sole();
         $this->assertTrue(Hash::check('Clave de prueba', $usuario->password));
         $this->get(route('panel.usuarios', ['buscar' => 'elena@']))->assertOk()->assertSee('Sin roles')->assertDontSee($this->admin->email);
@@ -106,7 +120,7 @@ class PanelAdministracionTest extends TestCase
         $this->post(route('panel.guardar'), $this->cuenta() + ['roles' => [$this->rolAdmin->id]])
             ->assertSessionHasErrors('roles');
         $this->assertDatabaseCount('users', 2);
-        $this->post(route('panel.guardar'), $this->cuenta())->assertRedirect(route('panel.crear'));
+        $this->post(route('panel.guardar'), $this->cuenta() + $this->codigoAlta())->assertRedirect(route('panel.crear'));
         $usuario = User::where('email', 'elena@example.test')->sole();
         $this->post(route('panel.asignar', $usuario), ['role_id' => $this->rolAdmin->id])->assertForbidden();
         $this->assertSame(0, $usuario->roles()->count());
