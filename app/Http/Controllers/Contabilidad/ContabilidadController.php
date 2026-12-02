@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Contabilidad;
 
 use App\Http\Controllers\Controller;
+use App\Services\CierreContable;
 use App\Services\LibroContable;
 use App\Support\DineroContable;
 use Illuminate\Http\Request;
@@ -44,7 +45,7 @@ class ContabilidadController extends Controller
         return to_route('contabilidad.catalogo')->with('ok', 'Cuenta agregada al catálogo.');
     }
 
-    public function crear(Request $request)
+    public function crear(Request $request, CierreContable $cierres)
     {
         $evento = $request->integer('evento');
         $caja = $request->integer('movimiento');
@@ -58,6 +59,7 @@ class ContabilidadController extends Controller
             'tipos' => collect(LibroContable::TIPOS)->except('reversion'),
             'eventoElegido' => $evento,
             'cajaElegida' => $caja,
+            'primeraFechaAbierta' => $cierres->primeraFechaAbierta(),
         ]);
     }
 
@@ -104,7 +106,7 @@ class ContabilidadController extends Controller
         return to_route('contabilidad.asiento', $id)->with('ok', 'Asiento registrado.');
     }
 
-    public function asiento(int $asiento)
+    public function asiento(int $asiento, CierreContable $cierres)
     {
         $registro = $this->buscar($asiento);
         $evento = Gate::allows('costos.ver') && $registro->evento_id
@@ -119,6 +121,7 @@ class ContabilidadController extends Controller
             'evento' => $evento,
             'tipos' => LibroContable::TIPOS,
             'medios' => LibroContable::MEDIOS,
+            'primeraFechaAbierta' => $cierres->primeraFechaAbierta(),
         ]);
     }
 

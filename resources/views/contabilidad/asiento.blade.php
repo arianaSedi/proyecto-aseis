@@ -57,12 +57,13 @@
     </div>
     @can('contabilidad.registrar')
         @if (! $asiento->reversion_de && ! $reversion)
+            @php($fechaMinima = max($asiento->fecha, $primeraFechaAbierta ?? ''))
             <details class="mt-6 rounded-2xl bg-white p-5 shadow-sm" @if ($errors->any()) open @endif>
                 <summary class="cursor-pointer font-semibold">Revertir asiento</summary>
                 <p class="mt-2 text-sm text-slate-600">La reversión crea un asiento con el debe y el haber invertidos y conserva el asiento original.</p>
                 <form method="POST" action="{{ route('contabilidad.revertir', $asiento->id) }}" class="mt-4 grid items-end gap-4 sm:grid-cols-[1fr_2fr_auto]">
                     @csrf
-                    <x-campo nombre="fecha" etiqueta="Fecha de reversión" tipo="date" :valor="max($asiento->fecha, now()->toDateString())" :min="$asiento->fecha" required />
+                    <x-campo nombre="fecha" etiqueta="Fecha de reversión" tipo="date" :valor="max($fechaMinima, now()->toDateString())" :min="$fechaMinima" required />
                     <x-campo nombre="motivo" etiqueta="Motivo de la reversión" maxlength="255" required />
                     <x-boton>Registrar reversión</x-boton>
                 </form>

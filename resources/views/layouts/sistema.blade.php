@@ -31,6 +31,7 @@
         // Sección de la página actual para la ruta de navegación
         $seccionActual = match (true) {
             request()->routeIs('panel.*') => 'Administración',
+            request()->routeIs('perfil.*') => 'Cuenta',
             request()->routeIs('contabilidad.*', 'costos.*') => 'Sistemas contables',
             request()->routeIs('economia.*', 'alternativas.*', 'cotizaciones.*', 'maqueta.*') => 'Ingeniería económica',
             default => 'Espacio de trabajo',
@@ -40,7 +41,7 @@
         $iniciales = $usuario
             ? \Illuminate\Support\Str::of($usuario->name)->explode(' ')->filter()->take(2)->map(fn ($p) => mb_strtoupper(mb_substr($p, 0, 1)))->implode('')
             : '';
-        $rolesUsuario = $usuario ? $usuario->roles()->orderBy('nombre')->pluck('nombre') : collect();
+        $rolesUsuario ??= $usuario ? $usuario->roles()->orderBy('nombre')->pluck('nombre') : collect();
     @endphp
 
     <div class="flex min-h-screen">
@@ -115,13 +116,15 @@
 
                         <span class="hidden h-8 w-px bg-fondo-300 md:block" aria-hidden="true"></span>
 
-                        <div class="flex min-w-0 items-center gap-3">
+                        <a href="{{ route('perfil.mostrar') }}" aria-label="Mi perfil" title="Mi perfil"
+                           @if (request()->routeIs('perfil.*')) aria-current="page" @endif
+                           class="group flex min-w-0 items-center gap-3 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-petroleo-600">
                             <span class="avatar" aria-hidden="true">{{ $iniciales }}</span>
                             <span class="hidden min-w-0 leading-tight sm:block">
-                                <span class="block truncate text-sm font-semibold text-noche-900">{{ $usuario->name }}</span>
+                                <span class="block truncate text-sm font-semibold text-noche-900 group-hover:text-petroleo-700 group-hover:underline">{{ $usuario->name }}</span>
                                 <span class="block truncate text-xs text-slate-500">{{ $rolesUsuario->isNotEmpty() ? $rolesUsuario->join(' · ') : 'Sin rol asignado' }}</span>
                             </span>
-                        </div>
+                        </a>
 
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf

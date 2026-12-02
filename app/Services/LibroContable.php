@@ -24,6 +24,8 @@ class LibroContable
         'banco' => 'Banco o transferencia', 'sin_movimiento' => 'Sin movimiento de fondos',
     ];
 
+    public function __construct(private CierreContable $cierres) {}
+
     public function registrar(array $datos, int $usuario): int
     {
         $previo = fn () => DB::table('contable_asientos')->where('clave', $datos['clave'])
@@ -64,6 +66,7 @@ class LibroContable
     private function guardarMovimiento(array $datos, array $partidas, int $fondos, int $usuario): int
     {
         return DB::transaction(function () use ($datos, $partidas, $fondos, $usuario) {
+            $this->cierres->exigirFechaAbierta($datos['fecha']);
             $movimiento = null;
             if (isset($datos['caja_id'])) {
                 $movimiento = DB::table('contable_caja')->lockForUpdate()->find($datos['caja_id']);
@@ -99,6 +102,7 @@ class LibroContable
     public function revertir(int $id, string $fecha, string $motivo, int $usuario): int
     {
         return DB::transaction(function () use ($id, $fecha, $motivo, $usuario) {
+            $this->cierres->exigirFechaAbierta($fecha);
             $original = DB::table('contable_asientos')->lockForUpdate()->find($id);
             abort_unless($original, 404);
             if ($fecha < $original->fecha || $original->tipo === 'reversion'

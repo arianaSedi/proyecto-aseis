@@ -35,6 +35,7 @@ class Permiso extends Model
         'reemplazo.calcular' => 'Calcular reemplazo',
         'contabilidad.ver' => 'Consultar libros, caja y estados contables',
         'contabilidad.registrar' => 'Registrar y revertir asientos y crear cuentas contables',
+        'contabilidad.cerrar' => 'Cerrar y reabrir periodos contables',
         'costos.ver' => 'Consultar costos y resultados por evento',
         'costos.registrar' => 'Crear eventos contables',
         'usuarios.ver' => 'Consultar usuarios y sus roles',

@@ -9,6 +9,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -103,6 +104,71 @@ class SesionTest extends TestCase
         $this->get($destino)->assertForbidden();
         $this->getJson($destino)->assertForbidden();
         $this->get('/login')->assertRedirectToRoute('inicio');
+    }
+
+    public function test_perfil_muestra_solo_los_datos_y_roles_de_la_cuenta_activa(): void
+    {
+        $this->seed(RbacSeeder::class);
+        $cuenta = User::factory()->create(['name' => 'Ana Rivera', 'email' => 'ana.perfil@example.test']);
+        $cuenta->asignarRol(Role::where('codigo', 'evaluador_economico')->sole());
+        $otra = User::factory()->create(['name' => 'Otra cuenta', 'email' => 'otra.perfil@example.test']);
+
+        $this->get(route('perfil.mostrar'))->assertRedirectToRoute('login');
+        $this->patchJson(route('perfil.contrasena'))->assertUnauthorized();
+        $this->actingAs($cuenta)->get('/')->assertSee(route('perfil.mostrar'));
+        $pagina = $this->get(route('perfil.mostrar', ['usuario' => $otra->id]))->assertOk()
+            ->assertSee('Ana Rivera')->assertSee($cuenta->email)->assertSee('Evaluador económico')
+            ->assertDontSee($otra->email)->assertDontSee('Otra cuenta')
+            ->assertSeeInOrder(['Mis datos', route('logout'), 'Cambiar contraseña']);
+        $this->assertStringContainsString('no-store', $pagina->headers->get('Cache-Control'));
+        $this->actingAs($otra)->get(route('perfil.mostrar'))->assertOk()->assertSee('Sin roles asignados');
+    }
+
+    public function test_perfil_cambia_contrasena_con_csrf_y_reemplaza_la_sesion(): void
+    {
+        $anterior = 'Clave anterior de prueba';
+        $nueva = 'Clave nueva de prueba';
+        $cuenta = User::factory()->create(['password' => $anterior]);
+        $this->app->instance('env', 'local');
+        $perfil = route('perfil.mostrar');
+        $this->usarCookieDe($this->get($perfil)->assertRedirectToRoute('login'));
+        $login = $this->enviarFormulario($this->get('/login'), 'login.store', [
+            'email' => $cuenta->email, 'password' => $anterior,
+        ])->assertRedirect($perfil);
+        $idAnterior = $this->usarCookieDe($login);
+        $pagina = $this->get($perfil)->assertOk();
+        $datos = ['current_password' => $anterior, 'password' => $nueva, 'password_confirmation' => $nueva];
+        $this->patch(route('perfil.contrasena'), $datos)->assertStatus(419);
+
+        $rechazo = $this->from($perfil)->enviarFormulario($pagina, 'perfil.contrasena', ['current_password' => 'Incorrecta'] + $datos)
+            ->assertRedirect($perfil)->assertSessionHasErrors('current_password')
+            ->assertSessionMissing('_old_input.current_password')->assertSessionMissing('_old_input.password')
+            ->assertSessionMissing('_old_input.password_confirmation');
+        $this->assertTrue(Hash::check($anterior, $cuenta->fresh()->password));
+        $this->usarCookieDe($rechazo);
+        $larga = str_repeat('á', 37);
+        $rechazo = $this->from($perfil)->enviarFormulario($this->get($perfil), 'perfil.contrasena', [
+            'password' => $larga, 'password_confirmation' => $larga,
+        ] + $datos)->assertSessionHasErrors('password');
+        $this->usarCookieDe($rechazo);
+
+        $actualizacion = $this->enviarFormulario($this->get($perfil), 'perfil.contrasena', $datos)
+            ->assertRedirect($perfil)->assertSessionHasNoErrors();
+        $this->assertNotSame($idAnterior, $this->usarCookieDe($actualizacion));
+        $this->assertSame('', session()->getHandler()->read($idAnterior));
+        $pagina = $this->get($perfil)->assertOk()->assertSee('Contraseña actualizada.');
+        $this->assertAuthenticatedAs($cuenta);
+
+        $salida = $this->enviarFormulario($pagina, 'logout')->assertRedirectToRoute('inicio');
+        $this->usarCookieDe($salida);
+        $fallo = $this->enviarFormulario($this->get('/login'), 'login.store', [
+            'email' => $cuenta->email, 'password' => $anterior,
+        ])->assertSessionHasErrors('email');
+        $this->usarCookieDe($fallo);
+        $this->enviarFormulario($this->get('/login'), 'login.store', [
+            'email' => $cuenta->email, 'password' => $nueva,
+        ])->assertRedirectToRoute('inicio');
+        $this->assertAuthenticatedAs($cuenta);
     }
 
     public function test_acceso_directo_lleva_a_la_portada_y_no_hay_registro_publico(): void

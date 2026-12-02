@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Contabilidad\CierreContableController;
 use App\Http\Controllers\Contabilidad\ContabilidadController;
 use App\Http\Controllers\Contabilidad\CostosEventoController;
 use App\Http\Controllers\Contabilidad\ReportesController;
@@ -9,6 +10,7 @@ Route::prefix('contabilidad')->name('contabilidad.')->can('contabilidad.ver')->g
     Route::get('/', [ContabilidadController::class, 'index'])->name('index');
     Route::get('/catalogo', [ContabilidadController::class, 'catalogo'])->name('catalogo');
     Route::get('/caja', [ReportesController::class, 'caja'])->name('caja');
+    Route::get('/cierres', [CierreContableController::class, 'index'])->name('cierres');
     Route::get('/reportes/{reporte}', [ReportesController::class, 'mostrar'])
         ->whereIn('reporte', ['mayor', 'hoja', 'estados'])->name('reporte');
     Route::get('/asientos/{asiento}', [ContabilidadController::class, 'asiento'])->whereNumber('asiento')->name('asiento');
@@ -19,6 +21,11 @@ Route::prefix('contabilidad')->name('contabilidad.')->can('contabilidad.ver')->g
         Route::post('/asientos', [ContabilidadController::class, 'guardar'])->name('guardar');
         Route::post('/asientos/{asiento}/revertir', [ContabilidadController::class, 'revertir'])
             ->whereNumber('asiento')->name('revertir');
+    });
+    Route::middleware('can:contabilidad.cerrar')->group(function () {
+        Route::post('/cierres', [CierreContableController::class, 'cerrar'])->name('cierres.cerrar');
+        Route::post('/cierres/{cierre}/reabrir', [CierreContableController::class, 'reabrir'])
+            ->whereNumber('cierre')->name('cierres.reabrir');
     });
 });
 

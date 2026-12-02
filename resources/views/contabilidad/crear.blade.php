@@ -8,7 +8,8 @@
         $borrador = is_array($borrador) && array_is_list($borrador) && count($borrador) >= 2 && count($borrador) <= 24
             ? array_map(fn ($partida) => is_array($partida) ? array_filter($partida, 'is_scalar') : [], $borrador) : [['lado' => 'D'], ['lado' => 'H']];
         $movimiento = $caja->firstWhere('id', $cajaElegida);
-        $fecha = $movimiento && ! $movimiento->fecha_aproximada ? $movimiento->fecha : now()->toDateString();
+        $fecha = $movimiento && ! $movimiento->fecha_aproximada
+            ? $movimiento->fecha : max(now()->toDateString(), $primeraFechaAbierta ?? '');
         $dinero = \App\Support\DineroContable::formato(...);
     @endphp
     <x-tarjeta titulo="Partida doble" subtitulo="Registra importes documentados en dólares. El debe y el haber deben sumar lo mismo.">
@@ -16,7 +17,8 @@
             @csrf
             <input type="hidden" name="clave" value="{{ \Illuminate\Support\Str::isUuid(old('clave')) ? old('clave') : \Illuminate\Support\Str::uuid() }}">
             <div class="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <x-campo nombre="fecha" etiqueta="Fecha contable" tipo="date" :valor="$fecha" required />
+                <x-campo nombre="fecha" etiqueta="Fecha contable" tipo="date" :valor="$fecha" :min="$primeraFechaAbierta"
+                    :ayuda="$primeraFechaAbierta ? 'El diario admite fechas desde el '.$primeraFechaAbierta.'.' : null" required />
                 <label class="text-sm text-slate-600">Tipo de asiento
                     <select name="tipo" class="mt-1 block w-full rounded-xl border border-fondo-300 p-2">
                         @foreach ($tipos as $clave => $tipo)

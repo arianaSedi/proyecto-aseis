@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\ReportesContables;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -119,6 +120,86 @@ class SistemasContablesTest extends TestCase
         $id = DB::table('contable_asientos')->sole()->id;
         $this->assertDatabaseHas('contable_caja', ['id' => $caja->id, 'asiento_id' => $id]);
         $this->get(route('contabilidad.caja'))->assertOk()->assertSee('1 de 1 vinculados');
+    }
+
+    public function test_cierre_bloquea_fechas_anteriores_y_conserva_el_estado_del_corte(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-10 12:00:00'));
+        $admin = $this->administrador();
+        $this->actingAs($admin);
+        $partidas = [['1102', 'D', '100.25'], ['4101', 'H', '100.25']];
+        $venta = $this->asiento('2026-11-30', 'movimiento', $partidas);
+        $this->post(route('contabilidad.guardar'), $venta)->assertSessionHasNoErrors();
+        $asiento = DB::table('contable_asientos')->sole()->id;
+
+        $this->post(route('contabilidad.cierres.cerrar'), ['mes' => '2026-12'])->assertSessionHasErrors('mes');
+        $this->post(route('contabilidad.cierres.cerrar'), ['mes' => '2026-11', 'nota' => 'Caja y banco revisados'])
+            ->assertSessionHasNoErrors()->assertRedirectToRoute('contabilidad.cierres');
+        $this->assertDatabaseHas('contable_cierres', [
+            'fecha_corte' => '2026-11-30',
+            'cerrado_por' => $admin->id,
+            'nota' => 'Caja y banco revisados',
+        ]);
+
+        $estados = route('contabilidad.reporte', ['reporte' => 'estados', 'desde' => '2026-11-01', 'hasta' => '2026-11-30']);
+        $this->get(route('contabilidad.cierres'))->assertOk()->assertSee('2026-11-30')->assertSee($estados);
+        $this->get(route('contabilidad.crear'))->assertOk()->assertSee('min="2026-12-01"', false);
+        $this->post(route('contabilidad.guardar'), $venta)->assertRedirectToRoute('contabilidad.asiento', $asiento);
+        foreach (['2026-10-31', '2026-11-30'] as $fecha) {
+            $this->post(route('contabilidad.guardar'), $this->asiento($fecha, 'ajuste', $partidas))
+                ->assertSessionHasErrors('fecha');
+        }
+        $revertir = route('contabilidad.revertir', $asiento);
+        $this->post($revertir, ['fecha' => '2026-11-30', 'motivo' => 'Corrección del cobro'])->assertSessionHasErrors('fecha');
+        $this->assertDatabaseCount('contable_asientos', 1);
+        $this->get($estados)->assertOk()->assertSee('$100.25');
+
+        $this->post($revertir, ['fecha' => '2026-12-01', 'motivo' => 'Corrección del cobro'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('contable_asientos', ['fecha' => '2026-12-01', 'reversion_de' => $asiento]);
+        $this->get($estados)->assertOk()->assertSee('$100.25');
+        $hoja = app(ReportesContables::class)->hoja('2026-11-01', '2026-12-31');
+        $this->assertSame(0, $hoja->firstWhere('codigo', '1102')->ajustado);
+    }
+
+    public function test_reapertura_exige_permiso_y_motivo_y_respeta_el_cierre_anterior(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-10 12:00:00'));
+        $admin = $this->administrador();
+        $this->actingAs($admin);
+        foreach (['2026-10', '2026-11'] as $mes) {
+            $this->post(route('contabilidad.cierres.cerrar'), ['mes' => $mes])->assertSessionHasNoErrors();
+        }
+        $cierres = DB::table('contable_cierres')->pluck('id', 'fecha_corte');
+        $octubre = route('contabilidad.cierres.reabrir', $cierres['2026-10-31']);
+        $noviembre = route('contabilidad.cierres.reabrir', $cierres['2026-11-30']);
+
+        $operador = User::factory()->create();
+        $rol = Role::create(['codigo' => 'operador_contable_test', 'nombre' => 'Registro contable']);
+        $rol->permisos()->attach(Permiso::whereIn('codigo', ['contabilidad.ver', 'contabilidad.registrar'])->pluck('id'));
+        $operador->asignarRol($rol);
+        $this->actingAs($operador)->get(route('contabilidad.cierres'))->assertOk()->assertDontSee('Reabrir corte');
+        $this->post(route('contabilidad.cierres.cerrar'), ['mes' => '2026-11'])->assertForbidden();
+        $this->post($noviembre, ['motivo' => 'Revisión'])->assertForbidden();
+
+        $this->actingAs($admin)->post($octubre, ['motivo' => 'Revisión'])->assertSessionHasErrors('motivo');
+        $this->post($noviembre, ['motivo' => '  '])->assertSessionHasErrors('motivo');
+        $this->post($noviembre, ['motivo' => 'Comprobante recibido después del corte'])
+            ->assertSessionHasNoErrors()->assertRedirectToRoute('contabilidad.cierres');
+        $this->assertDatabaseHas('contable_cierres', [
+            'id' => $cierres['2026-11-30'],
+            'reabierto_por' => $admin->id,
+            'motivo_reapertura' => 'Comprobante recibido después del corte',
+        ]);
+        $this->get(route('contabilidad.cierres'))->assertOk()->assertSee('Comprobante recibido después del corte');
+
+        $partidas = [['1102', 'D', '10'], ['4101', 'H', '10']];
+        $this->post(route('contabilidad.guardar'), $this->asiento('2026-10-31', 'ajuste', $partidas))
+            ->assertSessionHasErrors('fecha');
+        $this->post(route('contabilidad.guardar'), $this->asiento('2026-11-01', 'ajuste', $partidas))
+            ->assertSessionHasNoErrors();
+        $this->post(route('contabilidad.cierres.cerrar'), ['mes' => '2026-11'])->assertSessionHasNoErrors();
+        $this->post($noviembre, ['motivo' => 'Formulario anterior'])->assertSessionHasErrors('motivo');
+        $this->assertDatabaseCount('contable_cierres', 3);
     }
 
     private function administrador(): User
