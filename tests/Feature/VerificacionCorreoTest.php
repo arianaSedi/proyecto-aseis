@@ -71,6 +71,30 @@ class VerificacionCorreoTest extends TestCase
         $this->assertCount(1, Mail::mailer('array')->getSymfonyTransport()->messages());
     }
 
+    public function test_alta_rechaza_espacios_en_el_codigo_y_contrasenas_incompatibles_con_bcrypt(): void
+    {
+        $datos = $this->iniciarAlta();
+        $codigo = $this->solicitarCodigo($datos['email']);
+        $this->post(route('panel.guardar'), $datos + ['codigo_verificacion' => " $codigo "])
+            ->assertSessionHasErrors('codigo_verificacion');
+
+        foreach ([
+            str_repeat('á', 36).'a' => 'Usa una contraseña de hasta 72 bytes.',
+            "Clave\0temporal" => 'La contraseña contiene un carácter inválido.',
+        ] as $clave => $mensaje) {
+            $this->post(route('panel.guardar'), [
+                'codigo_verificacion' => $codigo, 'password' => $clave, 'password_confirmation' => $clave,
+            ] + $datos)->assertSessionHasErrors(['password' => $mensaje]);
+        }
+
+        $this->assertDatabaseMissing('users', ['email' => $datos['email']]);
+        $claveValida = str_repeat('á', 36);
+        $this->post(route('panel.guardar'), [
+            'codigo_verificacion' => $codigo, 'password' => $claveValida, 'password_confirmation' => $claveValida,
+        ] + $datos)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('users', ['email' => $datos['email']]);
+    }
+
     public function test_cancelar_el_alta_invalida_el_codigo_pendiente(): void
     {
         $datos = $this->iniciarAlta();

@@ -7,6 +7,7 @@ use App\Models\Permiso;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Asignaciones;
+use App\Support\ContrasenaNueva;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 class PanelAdministracionController extends Controller
@@ -99,7 +99,7 @@ class PanelAdministracionController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => $this->reglasCorreoAlta(),
             'codigo_verificacion' => ['bail', 'required', 'string', 'regex:/\A[0-9]{8}\z/'],
-            'password' => ['bail', 'required', 'string', 'confirmed', Password::defaults()],
+            'password' => ContrasenaNueva::reglas(),
             'roles' => ['prohibited'],
         ], self::MENSAJES_CORREO_ALTA + [
             'name.required' => 'Introduce un nombre.', 'name.string' => 'Introduce un nombre válido.',
