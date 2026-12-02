@@ -47,7 +47,7 @@ class CostosEventoController extends Controller
             ->where('a.evento_id', $evento)->where('a.fecha', '<=', $hasta)
             ->whereIn('c.clase', ['ingreso', 'gasto'])
             ->select('c.codigo', 'c.nombre', 'c.clase')
-            ->selectRaw("SUM(CASE WHEN p.lado = 'D' THEN p.centavos ELSE -CAST(p.centavos AS SIGNED) END) as neto")
+            ->selectRaw('SUM(CASE WHEN p.lado = \'D\' THEN p.centavos ELSE -CAST(p.centavos AS '.(DB::getDriverName() === 'mysql' ? 'SIGNED' : 'BIGINT').') END) as neto')
             ->groupBy('c.codigo', 'c.nombre', 'c.clase')->orderBy('c.codigo')->get();
 
         return view('contabilidad.evento', [

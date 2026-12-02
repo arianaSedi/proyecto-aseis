@@ -15,7 +15,7 @@ class ReportesContables
             ->where('a.fecha', '<=', $hasta)
             ->groupBy('p.cuenta_id')
             ->select('p.cuenta_id')
-            ->selectRaw("SUM(CASE WHEN a.fecha < ? THEN CASE WHEN p.lado = 'D' THEN p.centavos ELSE -CAST(p.centavos AS SIGNED) END ELSE 0 END) as inicial", [$desde]);
+            ->selectRaw("SUM(CASE WHEN a.fecha < ? THEN CASE WHEN p.lado = 'D' THEN p.centavos ELSE -CAST(p.centavos AS {$this->entero()}) END ELSE 0 END) as inicial", [$desde]);
 
         foreach (['D' => 'debe', 'H' => 'haber'] as $lado => $columna) {
             $movimientos->selectRaw(
@@ -60,5 +60,12 @@ class ReportesContables
             ->where('p.cuenta_id', $cuenta)->whereBetween('a.fecha', [$desde, $hasta])
             ->select('p.lado', 'p.centavos', 'a.id', 'a.fecha', 'a.concepto')
             ->orderBy('a.fecha')->orderBy('a.id')->orderBy('p.id')->get();
+    }
+
+    
+    // MySQL usa SIGNED para convertir a entero con signo; PostgreSQL y SQLite usan BIGINT
+    private function entero(): string
+    {
+        return DB::getDriverName() === 'mysql' ? 'SIGNED' : 'BIGINT';
     }
 }
