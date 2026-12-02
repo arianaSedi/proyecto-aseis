@@ -32,5 +32,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="ECONOMIA_TMAR" value="10"/>
+        <env name="ECONOMIA_FUENTE_TMAR" value="Predeterminada de simulación"/>
     </php>
 </phpunit>

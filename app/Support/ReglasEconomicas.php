@@ -23,7 +23,7 @@ class ReglasEconomicas
 
     public static function texto(): array
     {
-        // MySQL TEXT admite hasta 65 535 bytes, incluidos los caracteres multibyte.
+        // Límite de 65 535 bytes, incluidos los caracteres multibyte.
         return ['bail', 'string', function ($campo, $valor, $fallar) {
             if (strlen($valor) > 65535) {
                 $fallar('El texto supera los 65 535 bytes permitidos.');
@@ -33,7 +33,13 @@ class ReglasEconomicas
 
     public static function validar(Request $request, array $reglas): array
     {
-        return $request->validate($reglas, [
+        return $request->validate($reglas, self::mensajes(), self::atributos());
+    }
+
+    // Mensajes en español compartidos por validate() y los Form Requests.
+    public static function mensajes(): array
+    {
+        return [
             'required' => 'Completa el campo :attribute.',
             'required_if' => 'Completa :attribute para esta operación.',
             'string' => 'Introduce texto en :attribute.',
@@ -55,7 +61,12 @@ class ReglasEconomicas
             'uploaded' => 'No se pudo recibir la evidencia. Comprueba su tamaño.',
             'mimes' => 'Adjunta un PDF o una imagen JPG, PNG o WebP.',
             'extensions' => 'Usa una extensión PDF, JPG, JPEG, PNG o WebP.',
-        ], [
+        ];
+    }
+
+    public static function atributos(): array
+    {
+        return [
             'codigo' => 'código', 'descripcion' => 'descripción', 'vida_util' => 'vida útil',
             'porcentaje_salvamento' => 'porcentaje de salvamento', 'costos_anuales' => 'costos anuales',
             'ingresos_anuales' => 'ingresos anuales', 'tipo_fuente' => 'tipo de fuente',
@@ -63,6 +74,7 @@ class ReglasEconomicas
             'frecuencia_origen' => 'frecuencia de origen', 'frecuencia_destino' => 'frecuencia de destino',
             'incremento_mantenimiento' => 'incremento del mantenimiento', 'perdida_valor' => 'pérdida de valor',
             'costo_mantenimiento' => 'costo de mantenimiento', 'operacion' => 'operación',
-        ]);
+            'fuente_supuestos' => 'fuente de los supuestos',
+        ];
     }
 }

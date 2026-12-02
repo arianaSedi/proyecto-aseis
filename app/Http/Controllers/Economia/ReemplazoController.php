@@ -18,7 +18,7 @@ class ReemplazoController extends Controller
             'perdida_valor' => 'nullable|numeric|decimal:0,4|min:0|max:100',
         ]);
 
-        $tmar = (float) ($parametros['tmar'] ?? 10) / 100;
+        $tmar = (float) ($parametros['tmar'] ?? config('economia.tmar')) / 100;
 
         $json = $request->boolean('json') || $request->prefers(['application/json', 'text/html']) !== 'text/html';
         $cotizaciones = OfertasEconomicas::registradas();
@@ -103,7 +103,7 @@ class ReemplazoController extends Controller
             'caueMinimo' => $optimo['caue'],
             'optimo' => $optimo,
             'origenParametros' => [
-                'tmar' => $request->filled('tmar') ? 'Usuario' : 'Predeterminada de simulación',
+               'tmar' => $request->filled('tmar') ? 'Usuario' : config('economia.fuente_tmar'),
                 'mantenimiento' => $request->filled('costo_mantenimiento') ? 'Usuario' : 'Costo anual de la alternativa',
                 'incremento' => $request->filled('incremento_mantenimiento') ? 'Usuario' : 'Predeterminado de simulación',
                 'perdidaValor' => $request->filled('perdida_valor') ? 'Usuario' : 'Predeterminada de simulación',

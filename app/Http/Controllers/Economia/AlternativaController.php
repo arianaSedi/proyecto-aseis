@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AlternativaRequest;
 use App\Models\Alternativa;
 use App\Models\Cotizacion;
 use App\Services\Historial;
@@ -10,7 +11,6 @@ use App\Support\NavegacionEconomica;
 use App\Support\ReglasEconomicas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 
 class AlternativaController extends Controller
 {
@@ -35,9 +35,10 @@ class AlternativaController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(AlternativaRequest $request)
     {
-        $datos = $this->validar($request);
+        // Laravel valida con AlternativaRequest antes de entrar aquí.
+        $datos = $request->validated();
 
         ReglasEconomicas::conCodigoUnico(fn () => Alternativa::create($datos));
 
@@ -57,9 +58,9 @@ class AlternativaController extends Controller
         return view('alternativas.form', compact('alternativa'));
     }
 
-    public function update(Request $request, Alternativa $alternativa)
+    public function update(AlternativaRequest $request, Alternativa $alternativa)
     {
-        $datos = $this->validar($request, $alternativa);
+        $datos = $request->validated();
 
         ReglasEconomicas::conCodigoUnico(fn () => DB::transaction(function () use ($alternativa, $datos) {
             $actual = Alternativa::lockForUpdate()->findOrFail($alternativa->id);
@@ -88,28 +89,5 @@ class AlternativaController extends Controller
 
         return redirect(NavegacionEconomica::volverAAlternativas())
             ->with('ok', 'Alternativa eliminada correctamente.');
-    }
-
-    private function validar(Request $request, ?Alternativa $alternativa = null): array
-    {
-        if (is_string($request->input('codigo'))) {
-            $request->merge(['codigo' => mb_strtoupper(trim($request->input('codigo')))]);
-        }
-
-        $codigoUnico = Rule::unique('alternativas', 'codigo');
-
-        if ($alternativa) {
-            $codigoUnico->ignore($alternativa->id);
-        }
-
-        return ReglasEconomicas::validar($request, [
-            'codigo' => ['required', 'string', 'max:20', $codigoUnico],
-            'nombre' => 'required|string|max:255',
-            'descripcion' => ['nullable', ...ReglasEconomicas::texto()],
-            'vida_util' => 'required|integer|min:1|max:100',
-            'porcentaje_salvamento' => 'required|numeric|decimal:0,4|min:0|max:100',
-            'costos_anuales' => 'required|'.ReglasEconomicas::IMPORTE,
-            'ingresos_anuales' => 'required|'.ReglasEconomicas::IMPORTE,
-        ]);
     }
 }

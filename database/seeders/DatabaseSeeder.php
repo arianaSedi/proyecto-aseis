@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(RbacSeeder::class);
+        // Roles y permisos, y luego los datos reales de ASEIS (alternativas A y B con sus cotizaciones).
+        $this->call([RbacSeeder::class, BloqueASeeder::class]);
     }
 }

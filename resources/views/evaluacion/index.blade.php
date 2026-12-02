@@ -32,6 +32,10 @@
                        class="w-28 rounded-xl border border-fondo-300 bg-white px-3 py-2 focus:border-petroleo-500 focus:ring-2 focus:ring-petroleo-100 focus:outline-none">
             </label>
             <x-boton>Recalcular</x-boton>
+            @unless (request()->routeIs('maqueta.*'))
+                <x-boton variante="secundario" :href="route('economia.evaluacion.exportar', request()->only('tmar'))">Exportar a Excel</x-boton>
+            @endunless
+            <x-boton variante="secundario" type="button" onclick="window.print()">Imprimir / PDF</x-boton>
         </form>
     </x-encabezado-modulo>
 
@@ -182,6 +186,7 @@
                                 ['CAUE (negativo = beneficio anual)', fn ($r) => $dinero($r->caue), true],
                                 ['Relación B/C', fn ($r) => $r->bc === null ? '—' : number_format($r->bc, 4), true],
                                 ['Recuperación simple', fn ($r) => $r->recuperacion === null ? '—' : number_format($r->recuperacion, 2) . ' años', false],
+                                ['Fuente de los supuestos', fn ($r) => $r->fuente_supuestos ?? 'Sin fuente registrada', false],
                             ];
                         @endphp
                         @foreach ($filas as [$etiqueta, $valor, $resaltar])

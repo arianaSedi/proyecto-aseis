@@ -36,6 +36,9 @@
                     <x-campo nombre="ingresos_anuales" etiqueta="Ahorro o ingreso anual ($)" tipo="number" paso="0.01" required max="999999999999.99"
                              :valor="$alternativa->ingresos_anuales ?? null" />
                 </div>
+                    <x-campo nombre="fuente_supuestos" etiqueta="Fuente de los supuestos" tipo="textarea" class="sm:col-span-2"
+                        :valor="$alternativa->fuente_supuestos ?? null"
+                        ayuda="De dónde salen la vida útil, el salvamento, los costos y los ingresos. Ejemplo: entrevista con el tesorero de ASEIS, 23/11/2026 (Anexo 4)." />
             </x-tarjeta>
 
             <div class="mt-6 flex gap-3">

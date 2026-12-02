@@ -530,17 +530,3 @@
 
 </div>
 
-{{-- CONSULTA DE RESULTADOS --}}
-
-<div class="mt-4 mb-6">
-
-    <a
-        class="text-blue-600 underline"
-        href="{{ request()->fullUrlWithQuery(['json' => 1]) }}"
-        target="_blank"
-        rel="noopener"
-    >
-        Consultar todos los cálculos económicos en JSON
-    </a>
-
-</div>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
+use App\Services\Depreciacion;
 use App\Services\FlujosAnuales;
 use App\Support\OfertasEconomicas;
 use App\Support\ReglasEconomicas;
@@ -20,7 +21,7 @@ class ImpuestosController extends Controller
 
         // Parámetros de evaluación
         $tasaImpuesto = (float) ($parametros['impuesto'] ?? 0) / 100;
-        $tmar = (float) ($parametros['tmar'] ?? 10) / 100;
+        $tmar = (float) ($parametros['tmar'] ?? config('economia.tmar')) / 100;
         $metodo = ($parametros['metodo'] ?? 'linea_recta');
 
         $json = $request->boolean('json') || $request->prefers(['application/json', 'text/html']) !== 'text/html';
@@ -39,7 +40,6 @@ class ImpuestosController extends Controller
         abort_if($n <= 0, 422, 'La vida útil debe ser positiva.');
 
         $baseDepreciable = $inversion - $salvamento;
-        $sda = $n * ($n + 1) / 2;
 
         $tabla = [];
         $flujos = [0 => -$inversion];
@@ -50,13 +50,8 @@ class ImpuestosController extends Controller
 
         for ($anio = 1; $anio <= $n; $anio++) {
 
-            // Calcular depreciación
-            if ($metodo === 'linea_recta') {
-                $depreciacion = $baseDepreciable / $n;
-            } else {
-                $depreciacion = (($n - $anio + 1) / $sda)
-                    * $baseDepreciable;
-            }
+            // Calcular depreciación (servicio App\Services\Depreciacion)
+            $depreciacion = Depreciacion::anual($metodo, $baseDepreciable, $n, $anio); 
 
             $depreciacionAcumulada += $depreciacion;
 
@@ -147,7 +142,7 @@ class ImpuestosController extends Controller
             'indicadoresAntes' => $indicadoresAntes,
             'escudoFiscalTotal' => $escudoFiscalTotal,
             'fuenteImpuesto' => $request->filled('impuesto') ? 'Introducida por el usuario' : 'Predeterminada de simulación',
-            'fuenteTmar' => $request->filled('tmar') ? 'Introducida por el usuario' : 'Predeterminada de simulación',
+            'fuenteTmar' => $request->filled('tmar') ? 'Introducida por el usuario' : config('economia.fuente_tmar'),
             'supuestos' => 'Tasas en fracción por año. Impuesto sobre utilidad positiva, con salvamento al finalizar la vida útil.',
         ];
 

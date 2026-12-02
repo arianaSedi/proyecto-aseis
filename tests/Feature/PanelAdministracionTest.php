@@ -74,7 +74,8 @@ class PanelAdministracionTest extends TestCase
         $this->post(route('panel.guardar'), $this->cuenta())->assertSessionHasNoErrors();
         $usuario = User::where('email', 'elena@example.test')->sole();
         $this->assertTrue(Hash::check('Clave de prueba', $usuario->password));
-        $this->get(route('panel.usuarios', ['buscar' => 'elena@']))->assertOk()->assertSee('Sin roles')->assertDontSee($this->admin->email);
+        $pagina = $this->get(route('panel.usuarios', ['buscar' => 'elena@']))->assertOk()->assertSee('Sin roles');
+        $this->assertSame(['elena@example.test'], $pagina->viewData('usuarios')->pluck('email')->all());
         $registro = Role::where('codigo', 'encargado_registro')->sole();
         $segundo = Role::create(['codigo' => 'apoyo', 'nombre' => 'Apoyo']);
         $segundo->asignarPermiso($this->permiso('cotizaciones.editar'));
