@@ -3,12 +3,17 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Notifications\RecuperarContrasena;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Password;
+
+use function Illuminate\Support\defer;
 
 class User extends Authenticatable
 {
@@ -34,7 +39,32 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'version_acceso',
     ];
+
+    protected $attributes = ['activa' => true, 'version_acceso' => 0];
+
+    protected static function booted(): void
+    {
+        static::updated(function (User $usuario) {
+            if ($usuario->wasChanged('activa')) {
+                Password::deleteToken($usuario);
+            }
+        });
+    }
+
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        // El envío se ejecuta al terminar la petición, fuera del bloqueo de la cuenta.
+        defer(function () use ($token) {
+            try {
+                $this->notify(new RecuperarContrasena($token));
+            } catch (\Throwable $error) {
+                // Algunos transportes incluyen el contenido del mensaje en la excepción.
+                Log::warning('No se pudo enviar la recuperación de ASEIS.', ['tipo' => $error::class]);
+            }
+        });
+    }
 
     public function roles(): BelongsToMany
     {
@@ -43,8 +73,9 @@ class User extends Authenticatable
 
     public function tienePermiso(string $codigo): bool
     {
-        return $this->roles()
-            ->whereHas('permisos', fn ($query) => $query->where('permisos.codigo', $codigo))
+        return self::whereKey($this->getKey())
+            ->where('activa', true)->where('version_acceso', $this->version_acceso)
+            ->whereHas('roles.permisos', fn ($query) => $query->where('permisos.codigo', $codigo))
             ->exists();
     }
 
@@ -66,6 +97,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'activa' => 'boolean',
+            'version_acceso' => 'integer',
         ];
     }
 }

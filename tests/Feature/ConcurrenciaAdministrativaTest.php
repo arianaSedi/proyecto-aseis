@@ -6,12 +6,23 @@ use App\Models\Permiso;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 class ConcurrenciaAdministrativaTest extends TestCase
 {
-    public function test_dos_peticiones_superpuestas_no_pueden_retirar_ambos_administradores(): void
+    public static function operaciones(): array
+    {
+        return [
+            'dos retiradas de rol' => [['retirar', 'retirar']],
+            'dos desactivaciones' => [['desactivar', 'desactivar']],
+            'desactivación y retirada de rol' => [['desactivar', 'retirar']],
+        ];
+    }
+
+    #[DataProvider('operaciones')]
+    public function test_dos_peticiones_superpuestas_conservan_un_administrador_activo(array $operaciones): void
     {
         $db = DB::connection();
         if ($db->getDriverName() !== 'mysql') {
@@ -25,7 +36,7 @@ class ConcurrenciaAdministrativaTest extends TestCase
         $usuarios = [];
         $procesos = [];
         try {
-            foreach (Permiso::ADMINISTRACION_OPERATIVA as $codigo) {
+            foreach ([...Permiso::ADMINISTRACION_OPERATIVA, 'usuarios.gestionar_estado'] as $codigo) {
                 $permiso = Permiso::firstOrCreate(['codigo' => $codigo], ['nombre' => Permiso::CATALOGO[$codigo]]);
                 if ($permiso->wasRecentlyCreated) {
                     $permisosNuevos[] = $permiso->id;
@@ -40,8 +51,9 @@ class ConcurrenciaAdministrativaTest extends TestCase
             // Los dos kernels HTTP deben llegar al mismo bloqueo antes de soltarlo.
             $db->beginTransaction();
             Permiso::where('codigo', 'usuarios.crear')->lockForUpdate()->sole();
-            foreach ($usuarios as $id) {
-                $proceso = new Process([PHP_BINARY, base_path('tests/Support/retirar_rol_concurrente.php'), (string) $id, (string) $rol->id], base_path(), [
+            foreach ($usuarios as $i => $id) {
+                $proceso = new Process([PHP_BINARY, base_path('tests/Support/operacion_administrativa_concurrente.php'),
+                    (string) $id, (string) $rol->id, $operaciones[$i]], base_path(), [
                     'APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_DATABASE' => $db->getDatabaseName(),
                     'DB_HOST' => $db->getConfig('host'), 'DB_PORT' => (string) $db->getConfig('port'),
                     'DB_USERNAME' => $db->getConfig('username'), 'DB_PASSWORD' => $db->getConfig('password'),
@@ -65,7 +77,8 @@ class ConcurrenciaAdministrativaTest extends TestCase
                 $estados[] = (int) end($lineas);
             }
             $this->assertEqualsCanonicalizing([204, 422], $estados);
-            $this->assertSame(1, $rol->usuarios()->count());
+            $this->assertSame(1, $rol->usuarios()->where('activa', true)->count());
+            $this->assertSame(1, DB::table('historial')->whereIn('actor_id', $usuarios)->count());
         } finally {
             if ($db->transactionLevel() > 0) {
                 $db->rollBack();
@@ -74,7 +87,7 @@ class ConcurrenciaAdministrativaTest extends TestCase
                 $proceso->stop();
             }
             DB::table('historial')->whereIn('actor_id', $usuarios)->where('entidad', 'users')
-                ->whereIn('registro_id', $usuarios)->where('campo', 'Rol '.$rol->codigo)->delete();
+                ->whereIn('registro_id', $usuarios)->delete();
             User::destroy($usuarios);
             $rol->delete();
             Permiso::destroy($permisosNuevos);

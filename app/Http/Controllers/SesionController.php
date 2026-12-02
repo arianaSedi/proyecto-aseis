@@ -36,7 +36,7 @@ class SesionController extends Controller
                 : response()->view('auth.login', ['espera' => $mensaje, 'correo' => $credenciales['email']], 429, $cabeceras);
         }
 
-        if (! Auth::attempt($credenciales)) {
+        if (! Auth::attempt($credenciales + ['activa' => true])) {
             RateLimiter::hit($limite, 60);
 
             throw ValidationException::withMessages(['email' => 'El correo o la contraseña son incorrectos.'])

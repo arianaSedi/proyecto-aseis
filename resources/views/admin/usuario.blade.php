@@ -16,10 +16,33 @@
                 <p class="text-sm text-slate-500">{{ $usuario->email }}</p>
             </div>
             <dl class="ficha-resumen">
+                <div><dt>Estado</dt><dd><x-insignia :color="$usuario->activa ? 'verde' : 'gris'">{{ $usuario->activa ? 'Activa' : 'Inactiva' }}</x-insignia></dd></div>
                 <div><dt>Roles</dt><dd>{{ $usuario->roles->count() }}</dd></div>
                 <div><dt>Permisos</dt><dd>{{ $totalPermisos }}</dd></div>
             </dl>
+            @can('historial.ver')
+                <x-boton variante="secundario" :href="route('panel.historial', ['entidad' => $usuario->getTable(), 'registro_id' => $usuario->id])">Ver historial</x-boton>
+            @endcan
         </div>
+        @can('usuarios.gestionar_estado')
+            <details class="mt-4 border-t border-fondo-100 pt-4" @if ((string) old('version_acceso') === (string) $usuario->version_acceso) open @endif>
+                <summary class="accion-tabla cursor-pointer">{{ $usuario->activa ? 'Desactivar cuenta' : 'Reactivar cuenta' }}</summary>
+                <form method="POST" action="{{ route('panel.estado', $usuario) }}" class="mt-3 grid gap-3">
+                    @csrf @method('PATCH')
+                    <input type="hidden" name="activa" value="{{ $usuario->activa ? 0 : 1 }}">
+                    <input type="hidden" name="version_acceso" value="{{ $usuario->version_acceso }}">
+                    <p class="text-sm">
+                        @if ($usuario->activa)
+                            Al desactivar la cuenta de <strong>{{ $usuario->name }}</strong>, se cerrará su acceso en todos los navegadores.
+                        @else
+                            Al reactivar la cuenta de <strong>{{ $usuario->name }}</strong>, podrá iniciar una sesión nueva con sus permisos asignados.
+                        @endif
+                    </p>
+                    <x-campo nombre="motivo" etiqueta="Motivo del cambio" required maxlength="500" />
+                    <div><x-boton :variante="$usuario->activa ? 'peligro' : 'primario'">{{ $usuario->activa ? 'Confirmar desactivación' : 'Confirmar reactivación' }}</x-boton></div>
+                </form>
+            </details>
+        @endcan
     </section>
 
     <div class="grid items-start gap-6 lg:grid-cols-3">

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\VerificarAccesoCuenta;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
@@ -9,6 +10,7 @@ use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
 use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -19,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('inicio'));
+        $middleware->web(append: VerificarAccesoCuenta::class);
+        $middleware->appendToPriorityList(ShareErrorsFromSession::class, VerificarAccesoCuenta::class);
         $middleware->appendToPriorityList(AuthenticatesRequests::class, ValidateCsrfToken::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

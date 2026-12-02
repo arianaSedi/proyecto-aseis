@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\FiltrosHistorialRequest;
 use App\Models\Permiso;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Asignaciones;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -28,7 +31,7 @@ class PanelAdministracionController extends Controller
     public function usuarios(Request $request)
     {
         $buscar = $request->validate(['buscar' => ['nullable', 'string', 'max:255']])['buscar'] ?? '';
-        $usuarios = User::select('id', 'name', 'email')->with('roles:id,codigo,nombre')
+        $usuarios = User::select('id', 'name', 'email', 'activa')->with('roles:id,codigo,nombre')
             ->when($buscar !== '', fn ($q) => $q->where(function ($q) use ($buscar) {
                 $q->where('name', 'like', '%'.$buscar.'%')->orWhere('email', 'like', '%'.$buscar.'%');
             }))->orderBy('name')->orderBy('id')->paginate(15)->withQueryString();
@@ -72,6 +75,26 @@ class PanelAdministracionController extends Controller
         return view('admin.usuario', compact('usuario', 'origenes', 'disponibles'));
     }
 
+    public function cambiarEstado(Request $request, User $usuario, Asignaciones $asignaciones)
+    {
+        $datos = $request->validate([
+            'activa' => ['required', 'boolean'],
+            'version_acceso' => ['required', 'integer', 'min:0'],
+            'motivo' => ['bail', 'required', 'string', 'max:500'],
+        ], [
+            'activa.*' => 'Selecciona un estado de cuenta válido.',
+            'version_acceso.*' => 'Vuelve a abrir la ficha para confirmar el cambio.',
+            'motivo.required' => 'Introduce el motivo del cambio.',
+            'motivo.string' => 'Introduce un motivo válido.',
+            'motivo.max' => 'El motivo admite hasta :max caracteres.',
+        ]);
+        $activa = $request->boolean('activa');
+        $asignaciones->cambiarEstado($usuario, $activa, (int) $datos['version_acceso'], $datos['motivo']);
+
+        return $request->expectsJson() ? response()->noContent()
+            : redirect()->route('panel.usuario', $usuario)->with('ok', $activa ? 'Cuenta reactivada.' : 'Cuenta desactivada.');
+    }
+
     public function asignar(Request $request, User $usuario, Asignaciones $asignaciones)
     {
         $datos = $request->validate(['role_id' => ['required', 'integer', 'exists:roles,id']], [
@@ -105,10 +128,32 @@ class PanelAdministracionController extends Controller
         return view('admin.rol', compact('rol', 'actuales', 'disponibles'));
     }
 
-    public function historial()
+    public function historial(FiltrosHistorialRequest $request)
     {
+        $filtros = array_filter($request->validated());
+        $zonaHoraria = 'America/El_Salvador';
+        $consulta = DB::table('historial');
+        foreach (['actor_id', 'entidad', 'registro_id'] as $campo) {
+            if (isset($filtros[$campo])) {
+                $consulta->where($campo, $filtros[$campo]);
+            }
+        }
+        if (isset($filtros['desde'])) {
+            $consulta->where('fecha', '>=', CarbonImmutable::parse($filtros['desde'], $zonaHoraria)->utc());
+        }
+        if (isset($filtros['hasta'])) {
+            $consulta->where('fecha', '<', CarbonImmutable::parse($filtros['hasta'], $zonaHoraria)->addDay()->utc());
+        }
+
+        $cambios = $consulta->orderByDesc('id')->paginate(25)->appends($filtros);
+        // El último movimiento conserva un nombre por actor, incluso si la cuenta ya no existe.
+        $actores = DB::table('historial')
+            ->whereIn('id', DB::table('historial')->selectRaw('MAX(id)')->groupBy('actor_id'))
+            ->orderBy('actor_nombre')->orderBy('actor_id')->get(['actor_id', 'actor_nombre']);
+
         return view('admin.historial', [
-            'cambios' => \Illuminate\Support\Facades\DB::table('historial')->orderByDesc('id')->paginate(25),
+            'cambios' => $cambios, 'filtros' => $filtros, 'actores' => $actores,
+            'entidades' => FiltrosHistorialRequest::ENTIDADES, 'zonaHoraria' => $zonaHoraria,
         ]);
     }
 

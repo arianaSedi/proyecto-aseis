@@ -13,6 +13,7 @@ Route::prefix('admin/panel')->name('panel.')->where(['usuario' => '[0-9]+', 'rol
         Route::view('usuarios/crear', 'admin.crear')->can('usuarios.crear')->name('crear');
         Route::post('usuarios', 'crear')->can('usuarios.crear')->name('guardar');
         Route::get('usuarios/{usuario}', 'usuario')->can('usuarios.ver')->name('usuario');
+        Route::patch('usuarios/{usuario}/estado', 'cambiarEstado')->can('usuarios.gestionar_estado')->name('estado');
         Route::post('usuarios/{usuario}/roles', 'asignar')->can('usuarios.asignar_roles')->name('asignar');
         Route::delete('usuarios/{usuario}/roles/{rol}', 'retirar')->can('usuarios.retirar_roles')->name('retirar');
         Route::get('roles', 'roles')->can('roles.ver')->name('roles');

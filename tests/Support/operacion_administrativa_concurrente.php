@@ -14,7 +14,7 @@ $conexion = DB::connection();
 if (! $app->environment('testing') || $conexion->getDriverName() !== 'mysql' || $conexion->getDatabaseName() !== 'aseis_rbac_testing' || $conexion->scalar('SELECT DATABASE()') !== 'aseis_rbac_testing') {
     exit(2);
 }
-[, $usuario, $rol] = $argv;
+[, $usuario, $rol, $operacion] = $argv;
 Auth::guard()->setUser(User::findOrFail($usuario));
 $conexion->beforeExecuting(function (string $sql) {
     if (str_contains(strtolower($sql), 'for update')) {
@@ -22,7 +22,13 @@ $conexion->beforeExecuting(function (string $sql) {
         flush();
     }
 });
-$peticion = Request::create("/admin/usuarios/$usuario/roles/$rol", 'DELETE', server: ['HTTP_ACCEPT' => 'application/json']);
+$cabeceras = ['HTTP_ACCEPT' => 'application/json'];
+$peticion = match ($operacion) {
+    'retirar' => Request::create("/admin/usuarios/$usuario/roles/$rol", 'DELETE', server: $cabeceras),
+    'desactivar' => Request::create("/admin/panel/usuarios/$usuario/estado", 'PATCH', [
+        'activa' => 0, 'version_acceso' => 0, 'motivo' => 'Cambio de directiva',
+    ], server: $cabeceras),
+};
 $kernel = $app->make(HttpKernel::class);
 $respuesta = $kernel->handle($peticion);
 $kernel->terminate($peticion, $respuesta);
