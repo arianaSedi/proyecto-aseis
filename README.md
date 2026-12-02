@@ -46,7 +46,15 @@ Desde **Iniciar sesión → Olvidé mi contraseña**, introduce el correo de una
 
 La imagen Docker contiene el código. Para incorporar los cambios, ejecuta los comandos de compilación y migración de estado de cuentas de la sección anterior. La recuperación utiliza la tabla existente `password_reset_tokens`.
 
-Para entregar correo, configura estas variables en el `.env` privado que monta el servicio `app`.
+**Gmail en Windows.** Con Docker en marcha, ejecuta este comando desde la carpeta del proyecto.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\configurar-gmail.ps1
+```
+
+Introduce el correo remitente y, en el segundo campo de entrada oculta, la [contraseña de aplicación de Google](https://myaccount.google.com/apppasswords). El asistente comprueba la autenticación con Gmail por TLS y activa el correo al recrear el servicio `app`. La configuración se guarda en `%LOCALAPPDATA%\ASEIS\gmail.env`, fuera del proyecto y de OneDrive. Puedes ejecutar el mismo comando para sustituir la clave.
+
+Para configurar SMTP manualmente, estas son las variables del `.env` privado que monta el servicio `app`.
 
 | Variable | Valor |
 |---|---|
