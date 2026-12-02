@@ -11,6 +11,8 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\ViewErrorBag;
 use Illuminate\Validation\ValidationException;
@@ -22,16 +24,28 @@ class RecuperacionController extends Controller
     public function solicitar(Request $request): RedirectResponse
     {
         $datos = $request->validate(['email' => self::CORREO], ['email.*' => 'Introduce un correo electrónico válido.']);
-        DB::transaction(fn () => Password::sendResetLink($datos + $this->cuentaActivaBloqueada()));
+        DB::transaction(fn () => Password::sendResetLink(
+            $datos + $this->cuentaActivaBloqueada(),
+            function (User $usuario) {
+                // Conserva la caducidad y el enfriamiento del broker, con un código que se puede escribir.
+                $codigo = str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT);
+                $broker = config('auth.passwords.'.config('auth.defaults.passwords'));
+                DB::connection($broker['connection'] ?? null)->table($broker['table'])
+                    ->where('email', $usuario->getEmailForPasswordReset())
+                    ->update(['token' => Hash::make($codigo)]);
 
-        return to_route('password.request')->with('estado', 'Si hay una cuenta habilitada asociada a ese correo, recibirás un enlace para restablecer tu contraseña');
+                $usuario->sendPasswordResetNotification($codigo);
+            },
+        ));
+
+        return to_route('password.request')->with('estado', 'Si hay una cuenta habilitada asociada a ese correo, recibirás un código para restablecer tu contraseña');
     }
 
     public function abrir(Request $request): Response|RedirectResponse
     {
         $enlace = $this->leerEnlace($request);
         $usuario = $enlace ? User::where('email', $enlace['email'])->where('activa', true)->first() : null;
-        if (! $usuario || ! Password::tokenExists($usuario, $enlace['token'])) {
+        if (! $usuario || strlen($enlace['token']) !== 64 || ! Password::tokenExists($usuario, $enlace['token'])) {
             return $this->enlaceInvalido();
         }
 
@@ -42,6 +56,11 @@ class RecuperacionController extends Controller
     {
         $enlace = $this->leerEnlace($request);
         if (! $enlace) {
+            return $this->enlaceInvalido();
+        }
+
+        $limite = 'codigo-recuperacion:'.hash('sha256', Str::lower($enlace['email']));
+        if (strlen($enlace['token']) === 8 && RateLimiter::hit($limite, 900) > 8) {
             return $this->enlaceInvalido();
         }
 
@@ -71,13 +90,15 @@ class RecuperacionController extends Controller
             return $this->enlaceInvalido();
         }
 
+        RateLimiter::clear($limite);
+
         return to_route('login')->with('estado', 'Contraseña restablecida. Inicia sesión con tu nueva contraseña.');
     }
 
     private function leerEnlace(Request $request): ?array
     {
         $validador = Validator::make($request->only('email', 'token'), [
-            'email' => self::CORREO, 'token' => ['required', 'string', 'size:64', 'alpha_num:ascii'],
+            'email' => self::CORREO, 'token' => ['required', 'string', 'regex:/\A(?:[0-9]{8}|[A-Za-z0-9]{64})\z/'],
         ]);
 
         return $validador->passes() ? $validador->validated() : null;
@@ -92,6 +113,6 @@ class RecuperacionController extends Controller
 
     private function enlaceInvalido(): RedirectResponse
     {
-        return to_route('password.request')->with('estado', 'El enlace ya no es válido. Puedes solicitar otro.');
+        return to_route('password.request')->with('estado', 'El código o enlace no es válido o ha vencido. Puedes solicitar otro.');
     }
 }

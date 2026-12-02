@@ -61,7 +61,13 @@ class PanelAdministracionController extends Controller
         }
         $destino = Gate::allows('usuarios.ver') ? redirect()->route('panel.usuario', $usuario) : redirect()->route('panel.crear');
 
-        return $destino->with('ok', "Cuenta creada sin roles para {$usuario->email}.");
+        $mensaje = "Cuenta creada sin roles para {$usuario->email}.";
+        if ($usuario->sendEmailVerificationNotification()) {
+            return $destino->with('ok', $mensaje.' Se envió el correo de confirmación.');
+        }
+
+        return $destino->with('ok', $mensaje)
+            ->withErrors(['verificacion' => 'No se pudo enviar la confirmación. La persona puede solicitar otro enlace desde su perfil.']);
     }
 
     public function usuario(User $usuario)

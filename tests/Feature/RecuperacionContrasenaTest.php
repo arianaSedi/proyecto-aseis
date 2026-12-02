@@ -19,7 +19,7 @@ class RecuperacionContrasenaTest extends TestCase
 {
     private User $cuenta;
 
-    private const CONFIRMACION = 'Si hay una cuenta habilitada asociada a ese correo, recibirás un enlace para restablecer tu contraseña';
+    private const CONFIRMACION = 'Si hay una cuenta habilitada asociada a ese correo, recibirás un código para restablecer tu contraseña';
     private const NUEVA = 'Mi nueva contraseña de prueba';
 
     protected function setUp(): void
@@ -53,12 +53,11 @@ class RecuperacionContrasenaTest extends TestCase
         $doc = new DOMDocument;
         $doc->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
         $url = $doc->getElementsByTagName('a')->item(0)->getAttribute('href');
-        [$destino, $fragmento] = explode('#', $url);
-        $this->assertSame(rtrim(config('app.url'), '/').'/restablecer-contrasena', $destino);
-        parse_str($fragmento, $datos);
-        $this->assertSame($this->cuenta->email, $datos['email']);
+        $this->assertSame(rtrim(config('app.url'), '/').'/restablecer-contrasena', $url);
+        $codigo = $doc->getElementsByTagName('strong')->item(0)->textContent;
+        $this->assertMatchesRegularExpression('/^[0-9]{8}$/', $codigo);
 
-        return $datos;
+        return ['email' => $this->cuenta->email, 'token' => $codigo];
     }
 
     private function claves(string $valor = self::NUEVA): array
@@ -103,7 +102,7 @@ class RecuperacionContrasenaTest extends TestCase
         $this->post(route('password.update'))->assertTooManyRequests();
         $this->travel(61)->seconds();
         $this->solicitar($this->cuenta->email);
-        $this->post(route('password.open'), $this->ultimoEnlace())->assertOk();
+        $this->post(route('password.update'), $this->ultimoEnlace() + $this->claves())->assertRedirectToRoute('login');
     }
 
     public function test_un_enlace_nuevo_sustituye_al_anterior_y_el_plazo_cuenta_desde_su_emision(): void
@@ -115,7 +114,6 @@ class RecuperacionContrasenaTest extends TestCase
         $segundo = $this->ultimoEnlace();
         $this->post(route('password.open'), $primero)->assertRedirectToRoute('password.request');
         $this->post(route('password.update'), $primero + $this->claves())->assertRedirectToRoute('password.request');
-        $this->post(route('password.open'), $segundo)->assertOk();
         $this->travel(61)->minutes();
         $this->post(route('password.open'), $segundo)->assertRedirectToRoute('password.request');
         $this->post(route('password.update'), $segundo + $this->claves())->assertRedirectToRoute('password.request');
@@ -144,7 +142,6 @@ class RecuperacionContrasenaTest extends TestCase
         $admin->asignarRol(Role::where('codigo', Role::ADMINISTRADOR)->sole());
         $this->solicitar($this->cuenta->email);
         $enlace = $this->ultimoEnlace();
-        $this->post(route('password.open'), $enlace)->assertOk();
         $this->actingAs($admin)->patchJson(route('panel.estado', $this->cuenta),
             ['activa' => 0, 'version_acceso' => 0, 'motivo' => 'Fin del período'])->assertNoContent();
         Auth::forgetGuards();
@@ -158,6 +155,31 @@ class RecuperacionContrasenaTest extends TestCase
         $this->post(route('password.open'), $enlace)->assertRedirectToRoute('password.request');
         $this->post(route('password.update'), $enlace + $this->claves())->assertRedirectToRoute('password.request');
         $this->assertTrue(Hash::check('password', $this->cuenta->fresh()->password));
+    }
+
+    public function test_limita_los_intentos_de_codigo_sin_cambiar_la_contrasena(): void
+    {
+        $this->solicitar($this->cuenta->email);
+        $datos = $this->ultimoEnlace();
+        $incorrecto = $datos['token'] === '00000000' ? '11111111' : '00000000';
+
+        for ($i = 0; $i < 8; $i++) {
+            $this->post(route('password.update'), ['token' => $incorrecto] + $datos + $this->claves())
+                ->assertRedirectToRoute('password.request');
+        }
+
+        $this->post(route('password.update'), $datos + $this->claves())
+            ->assertRedirectToRoute('password.request');
+        $this->assertTrue(Hash::check('password', $this->cuenta->fresh()->password));
+    }
+
+    public function test_conserva_los_enlaces_emitidos_anteriormente(): void
+    {
+        $token = \Illuminate\Support\Facades\Password::createToken($this->cuenta);
+        $enlace = ['email' => $this->cuenta->email, 'token' => $token];
+
+        $this->post(route('password.open'), $enlace)->assertOk();
+        $this->post(route('password.update'), $enlace + $this->claves())->assertRedirectToRoute('login');
     }
 
     private function navegador(array $cookies = []): void
@@ -205,8 +227,8 @@ class RecuperacionContrasenaTest extends TestCase
         $this->navegador($invitado);
         $this->get(route('password.reset'))->assertOk()->assertSee('comprobar-enlace');
         $this->navegador($invitado);
-        $this->post(route('password.open'), $enlace)->assertOk()->assertSeeText('Nueva contraseña')
-            ->assertSeeText('Confirmar contraseña')->assertSee('name="token"', false);
+        $this->get(route('password.reset'))->assertOk()->assertSeeText('Código de recuperación')
+            ->assertSeeText('Nueva contraseña')->assertSeeText('Confirmar contraseña');
         $this->navegador($invitado);
         $exito = $this->post(route('password.update'), $enlace + $this->claves())->assertRedirectToRoute('login');
         $this->navegador([$nombre => $exito->getCookie($nombre)->getValue()]);

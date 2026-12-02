@@ -2,9 +2,10 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Notifications\ConfirmarCorreo;
 use App\Notifications\RecuperarContrasena;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Password;
 
 use function Illuminate\Support\defer;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -64,6 +65,19 @@ class User extends Authenticatable
                 Log::warning('No se pudo enviar la recuperación de ASEIS.', ['tipo' => $error::class]);
             }
         });
+    }
+
+    public function sendEmailVerificationNotification(): bool
+    {
+        try {
+            $this->notify(new ConfirmarCorreo);
+
+            return true;
+        } catch (\Throwable $error) {
+            Log::warning('No se pudo enviar la confirmación de correo de ASEIS.', ['tipo' => $error::class]);
+
+            return false;
+        }
     }
 
     public function roles(): BelongsToMany

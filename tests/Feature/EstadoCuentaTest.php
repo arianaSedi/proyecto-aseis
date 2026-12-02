@@ -221,7 +221,10 @@ class EstadoCuentaTest extends TestCase
         $this->navegador($recuerdo);
         $this->getJson('/perfil')->assertUnauthorized();
         $this->navegador();
-        $this->postJson('/login', ['email' => $this->cuenta->email, 'password' => 'password'])->assertUnauthorized();
+        $this->postJson('/login', ['email' => $this->cuenta->email, 'password' => 'incorrecta'])
+            ->assertUnauthorized()->assertJsonPath('errors.email.0', 'El correo o la contraseña son incorrectos.');
+        $this->postJson('/login', ['email' => $this->cuenta->email, 'password' => 'password'])
+            ->assertUnauthorized()->assertJsonPath('errors.email.0', 'Tu cuenta está desactivada. Contacta al administrador.');
 
         $this->navegador($admin);
         $this->patchJson($url, ['activa' => 1, 'version_acceso' => 1, 'motivo' => 'Nuevo período'])->assertNoContent();

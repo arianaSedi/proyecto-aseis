@@ -4,6 +4,7 @@ use App\Http\Controllers\InicioController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\RecuperacionController;
 use App\Http\Controllers\SesionController;
+use App\Http\Controllers\VerificacionCorreoController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', InicioController::class)->name('inicio');
@@ -27,6 +28,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/perfil', [PerfilController::class, 'mostrar'])->name('perfil.mostrar');
     Route::patch('/perfil/contrasena', [PerfilController::class, 'cambiarContrasena'])
         ->middleware('throttle:6,1')->name('perfil.contrasena');
+
+    Route::get('/verificar-correo/{id}/{hash}', [VerificacionCorreoController::class, 'verificar'])
+        ->middleware(['signed:relative', 'throttle:6,1,verificacion-correo'])->name('verification.verify');
+    Route::post('/perfil/verificacion-correo', [VerificacionCorreoController::class, 'reenviar'])
+        ->middleware('throttle:3,10,reenviar-verificacion')->name('verification.send');
 
     require __DIR__.'/economia.php';
     require __DIR__.'/contabilidad.php';

@@ -9,16 +9,12 @@ class RecuperarContrasena extends ResetPassword
 {
     public function toMail($notifiable): MailMessage
     {
-        // El fragmento no llega a Apache, a los registros de acceso ni al Referer.
-        $enlace = rtrim(config('app.url'), '/').route('password.reset', [], false).'#'.http_build_query([
-            'email' => $notifiable->getEmailForPasswordReset(), 'token' => $this->token,
-        ], '', '&', PHP_QUERY_RFC3986);
-
         return (new MailMessage)
             ->mailer($this->mailerPrivado(config('mail.default')))
             ->subject('Restablece tu contraseña de ASEIS')
             ->view('auth.correo-recuperacion', [
-                'enlace' => $enlace,
+                'codigo' => $this->token,
+                'enlace' => rtrim(config('app.url'), '/').route('password.reset', [], false),
                 'minutos' => config('auth.passwords.'.config('auth.defaults.passwords').'.expire'),
             ]);
     }
