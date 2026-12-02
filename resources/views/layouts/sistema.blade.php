@@ -116,23 +116,7 @@
 
                         <span class="hidden h-8 w-px bg-fondo-300 md:block" aria-hidden="true"></span>
 
-                        <a href="{{ route('perfil.mostrar') }}" aria-label="Mi perfil" title="Mi perfil"
-                           @if (request()->routeIs('perfil.*')) aria-current="page" @endif
-                           class="group flex min-w-0 items-center gap-3 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-petroleo-600">
-                            <span class="avatar" aria-hidden="true">{{ $iniciales }}</span>
-                            <span class="hidden min-w-0 leading-tight sm:block">
-                                <span class="block truncate text-sm font-semibold text-noche-900 group-hover:text-petroleo-700 group-hover:underline">{{ $usuario->name }}</span>
-                                <span class="block truncate text-xs text-slate-500">{{ $rolesUsuario->isNotEmpty() ? $rolesUsuario->join(' · ') : 'Sin rol asignado' }}</span>
-                            </span>
-                        </a>
-
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-                            <button type="submit" class="boton-salir" aria-label="Cerrar sesión">
-                                <svg class="h-4 w-4" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" /></svg>
-                                <span class="hidden sm:inline">Cerrar sesión</span>
-                            </button>
-                        </form>
+                        <x-menu-perfil :usuario="$usuario" :iniciales="$iniciales" :roles="$rolesUsuario" />
                     </div>
                 @else
                     @unless (request()->routeIs('login', 'login.store'))
