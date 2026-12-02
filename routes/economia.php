@@ -21,6 +21,8 @@ Route::prefix('economia')->name('economia.')->group(function () {
     Route::middleware(['can:alternativas.ver', 'can:cotizaciones.ver'])->group(function () {
         Route::get('/evaluacion', [EvaluacionEconomicaController::class, 'index'])
             ->can('evaluacion.ver')->can('evaluacion.calcular')->name('evaluacion');
+        Route::get('/evaluacion/exportar', [EvaluacionEconomicaController::class, 'exportar'])
+            ->can('evaluacion.ver')->can('evaluacion.calcular')->name('evaluacion.exportar');
         Route::get('/depreciacion', [DepreciacionController::class, 'index'])
             ->can('depreciacion.ver')->can('depreciacion.calcular')->name('depreciacion');
         Route::get('/impuestos', [ImpuestosController::class, 'index'])

@@ -241,9 +241,6 @@
                     {{ $impuestos ? 'El último año incluye el valor de salvamento.' : 'La fila resaltada es la vida económica: el año con el menor CAUE.' }}
                 </p>
             </div>
-            <a class="enlace-secundario" href="{{ request()->fullUrlWithQuery(['json' => 1]) }}">
-                <x-icono nombre="documento" class="h-4 w-4" /> Ver cálculos en JSON
-            </a>
         </div>
         <div class="overflow-x-auto">
             <table class="tabla-datos">

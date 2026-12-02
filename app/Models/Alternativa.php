@@ -17,6 +17,7 @@ class Alternativa extends Model
         'porcentaje_salvamento',
         'costos_anuales',
         'ingresos_anuales',
+        'fuente_supuestos',
     ];
 
     protected $casts = [

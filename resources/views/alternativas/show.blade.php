@@ -17,6 +17,7 @@
             ['Valor de salvamento', (float) $alternativa->porcentaje_salvamento . ' % de la inversión'],
             ['Costo fijo anual', '$' . number_format($alternativa->costos_anuales, 2)],
             ['Ahorro o ingreso anual', '$' . number_format($alternativa->ingresos_anuales, 2)],
+            ['Fuente de los supuestos', $alternativa->fuente_supuestos ?? 'Sin fuente registrada'],
         ];
     @endphp
 

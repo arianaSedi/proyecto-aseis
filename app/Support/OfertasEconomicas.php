@@ -25,6 +25,7 @@ class OfertasEconomicas
                 'vida_util' => (int) $a->vida_util,
                 'costos_anuales' => (float) $a->costos_anuales,
                 'ingresos_anuales' => (float) $a->ingresos_anuales,
+                'fuente_supuestos' => $a->fuente_supuestos,
             ];
         });
     }

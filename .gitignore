@@ -26,3 +26,5 @@ docker-compose.yml
 !/docker-compose.yml
 Servidor Aseis/docker-compose.yml
 Servidor Aseis/apache/Dockerfile
+# Respaldos de base de datos (contienen correos y contraseñas cifradas)
+*.sql

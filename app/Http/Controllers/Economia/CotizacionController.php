@@ -3,19 +3,18 @@
 namespace App\Http\Controllers\Economia;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CotizacionRequest;
 use App\Models\Alternativa;
 use App\Models\Cotizacion;
 use App\Services\Historial;
 use App\Support\NavegacionEconomica;
 use App\Support\ReglasEconomicas;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 
 class CotizacionController extends Controller
 {
-    public function store(Request $request, Alternativa $alternativa)
+    public function store(CotizacionRequest $request, Alternativa $alternativa)
     {
         $this->guardar($request, $alternativa->cotizaciones()->make());
 
@@ -28,7 +27,7 @@ class CotizacionController extends Controller
         return view('cotizaciones.edit', compact('cotizacion'));
     }
 
-    public function update(Request $request, Cotizacion $cotizacion)
+    public function update(CotizacionRequest $request, Cotizacion $cotizacion)
     {
         $this->guardar($request, $cotizacion);
 
@@ -36,27 +35,10 @@ class CotizacionController extends Controller
             ->with('ok', 'Cotización actualizada correctamente.');
     }
 
-    private function guardar(Request $request, Cotizacion $cotizacion): void
+    private function guardar(CotizacionRequest $request, Cotizacion $cotizacion): void
     {
-        if (is_string($request->input('codigo'))) {
-            $request->merge(['codigo' => mb_strtoupper(trim($request->input('codigo')))]);
-        }
-
-        $requerido = $request->isMethod('patch') ? ['sometimes', 'required'] : ['required'];
-        $codigoUnico = Rule::unique('cotizaciones', 'codigo');
-        if ($cotizacion->exists) {
-            $codigoUnico->ignore($cotizacion);
-        }
-        $datos = ReglasEconomicas::validar($request, [
-            'codigo' => [...$requerido, 'string', 'max:20', $codigoUnico],
-            'proveedor' => [...$requerido, 'string', 'max:255'],
-            'descripcion' => [...$requerido, ...ReglasEconomicas::texto()],
-            'monto' => [...$requerido, ...ReglasEconomicas::PRECIO],
-            'tipo_fuente' => [...$requerido, Rule::in(array_keys(Cotizacion::TIPOS_FUENTE))],
-            'fecha' => 'nullable|date_format:Y-m-d|after_or_equal:1000-01-01',
-            'condicion' => ['nullable', ...ReglasEconomicas::texto()],
-            'archivo' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|extensions:pdf,jpg,jpeg,png,webp|max:10240',
-        ]);
+        // Laravel valida con CotizacionRequest antes de entrar aquí.
+        $datos = $request->validated();
 
         unset($datos['archivo']);
         if ($request->hasFile('archivo')) {

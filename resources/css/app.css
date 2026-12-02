@@ -2143,3 +2143,11 @@ a.metric:hover {
     background: #ecfdf5;
     color: #047857;
 }
+
+
+/* Impresión / Guardar como PDF: solo el contenido del reporte */
+@media print {
+    #menuLateral, #fondoMenu, .barra-superior, main form { display: none !important; }
+    body { background: #fff !important; }
+    .detalle-tarjeta, .ev-tarjeta, .recomendacion, tr { break-inside: avoid; box-shadow: none !important; }
+}
