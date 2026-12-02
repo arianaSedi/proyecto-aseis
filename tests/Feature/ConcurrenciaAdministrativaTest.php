@@ -14,8 +14,8 @@ class ConcurrenciaAdministrativaTest extends TestCase
     public function test_dos_peticiones_superpuestas_no_pueden_retirar_ambos_administradores(): void
     {
         $db = DB::connection();
-        if ($db->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('Esta prueba necesita dos conexiones concurrentes a MySQL.');
+        if ($db->getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Esta prueba necesita dos conexiones concurrentes a PostgreSQL.');
         }
         $this->verificarBaseAislada();
         $this->artisan('migrate')->assertSuccessful();
@@ -42,7 +42,7 @@ class ConcurrenciaAdministrativaTest extends TestCase
             Permiso::where('codigo', 'usuarios.crear')->lockForUpdate()->sole();
             foreach ($usuarios as $id) {
                 $proceso = new Process([PHP_BINARY, base_path('tests/Support/retirar_rol_concurrente.php'), (string) $id, (string) $rol->id], base_path(), [
-                    'APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_DATABASE' => $db->getDatabaseName(),
+                    'APP_ENV' => 'testing', 'DB_CONNECTION' => 'pgsql', 'DB_DATABASE' => $db->getDatabaseName(),
                     'DB_HOST' => $db->getConfig('host'), 'DB_PORT' => (string) $db->getConfig('port'),
                     'DB_USERNAME' => $db->getConfig('username'), 'DB_PASSWORD' => $db->getConfig('password'),
                     'DB_URL' => '', 'SESSION_DRIVER' => 'array', 'CACHE_STORE' => 'array',

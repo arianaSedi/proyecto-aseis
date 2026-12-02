@@ -206,10 +206,10 @@ class EconomiaVerificableTest extends TestCase
         $this->assertFalse($this->actor->can('historial.ver'));
     }
 
-    public function test_mysql_rechaza_valores_fuera_de_rango_incluso_sin_formulario(): void
+    public function test_postgresql_rechaza_valores_fuera_de_rango_incluso_sin_formulario(): void
     {
-        if (DB::getDriverName() !== 'mysql') {
-            $this->markTestSkipped('Las restricciones CHECK se verifican en MySQL.');
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Las restricciones CHECK se verifican en PostgreSQL.');
         }
         $c = $this->alternativa->cotizaciones()->create($this->datos('RANGO'));
         foreach ([
@@ -220,10 +220,10 @@ class EconomiaVerificableTest extends TestCase
             ['alternativas', $this->alternativa->id, ['ingresos_anuales' => -1]],
         ] as [$tabla, $id, $valores]) {
             try {
-                DB::table($tabla)->where('id', $id)->update($valores);
-                $this->fail("MySQL aceptó un valor fuera de rango en $tabla.");
+                DB::transaction(fn () => DB::table($tabla)->where('id', $id)->update($valores));
+                $this->fail("PostgreSQL aceptó un valor fuera de rango en $tabla.");
             } catch (QueryException $e) {
-                $this->assertSame(3819, $e->errorInfo[1]); // Violación de CHECK.
+                $this->assertSame('23514', $e->errorInfo[0]); // Violación de CHECK.
             }
         }
     }

@@ -9,6 +9,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -71,7 +72,8 @@ class SesionTest extends TestCase
         $this->assertGuest();
         $this->usarCookieDe($fallo);
         $login = $this->get(route('login'))->assertSee('El correo o la contraseña son incorrectos.');
-        $ingreso = $this->enviarFormulario($login, 'login.store', ['email' => $usuario->email, 'password' => 'Una clave de prueba'])
+        $correo = DB::getDriverName() === 'pgsql' ? strtoupper($usuario->email) : $usuario->email;
+        $ingreso = $this->enviarFormulario($login, 'login.store', ['email' => $correo, 'password' => 'Una clave de prueba'])
             ->assertRedirect($destino);
         $idAutenticado = $this->usarCookieDe($ingreso);
         $this->assertNotSame($idInvitado, $idAutenticado);

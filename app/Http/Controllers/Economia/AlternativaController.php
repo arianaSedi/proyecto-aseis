@@ -18,7 +18,7 @@ class AlternativaController extends Controller
     {
         $filtro = ReglasEconomicas::validar($request, ['proveedor' => 'nullable|string|max:255']);
         $proveedor = $filtro['proveedor'] ?? '';
-        $cotizaciones = fn ($q) => $q->where('proveedor', 'like', '%'.$proveedor.'%');
+        $cotizaciones = fn ($q) => $q->whereLike('proveedor', '%'.$proveedor.'%');
         $alternativas = Alternativa::query()
             ->when($proveedor !== '', fn ($q) => $q->withWhereHas('cotizaciones', $cotizaciones),
                 fn ($q) => $q->with('cotizaciones'))

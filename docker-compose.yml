@@ -8,9 +8,10 @@ services:
       dockerfile: Dockerfile
     environment:
       APP_URL: ${APP_URL:-http://localhost:${APP_PORT:-8080}}
-      DB_CONNECTION: mysql
-      DB_HOST: db
-      DB_PORT: 3306
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_URL: ""
       DB_DATABASE: ${DB_DATABASE:-appdb}
       DB_USERNAME: ${DB_USERNAME:-appuser}
       DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
@@ -25,9 +26,9 @@ services:
           create_host_path: false
       - ./storage/app:/var/www/html/storage/app
     networks:
-      - laravel_net
+      - postgres_net
     depends_on:
-      db:
+      postgres:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1/up"]
@@ -36,45 +37,42 @@ services:
       retries: 5
     restart: unless-stopped
 
-  db:
-    image: mysql:8.0
+  postgres:
+    image: postgres:17
     environment:
-      MYSQL_DATABASE: ${DB_DATABASE:-appdb}
-      MYSQL_USER: ${DB_USERNAME:-appuser}
-      MYSQL_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
-      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      POSTGRES_DB: ${DB_DATABASE:-appdb}
+      POSTGRES_USER: ${DB_USERNAME:-appuser}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
     ports:
-      - "127.0.0.1:${MYSQL_HOST_PORT:-3307}:3306"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
-      - db_data:/var/lib/mysql
+      - postgres_data:/var/lib/postgresql/data
     networks:
-      - laravel_net
+      - postgres_net
     healthcheck:
       test:
         - CMD-SHELL
-        - MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP --host=127.0.0.1 --user="$$MYSQL_USER" --database="$$MYSQL_DATABASE" --execute="SELECT 1"
+        - PGPASSWORD="$$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -Atc "SELECT 1"
       interval: 5s
       timeout: 5s
       retries: 30
     restart: unless-stopped
 
-  phpmyadmin:
-    image: phpmyadmin:latest
+  adminer:
+    image: adminer:5
     environment:
-      PMA_HOST: db
-      PMA_PORT: 3306
-      UPLOAD_LIMIT: 12M
+      ADMINER_DEFAULT_SERVER: postgres
     ports:
-      - "127.0.0.1:${PHPMYADMIN_PORT:-8082}:80"
+      - "127.0.0.1:${ADMINER_PORT:-8082}:8080"
     networks:
-      - laravel_net
+      - postgres_net
     depends_on:
-      db:
+      postgres:
         condition: service_healthy
     restart: unless-stopped
 
 networks:
-  laravel_net:
+  postgres_net:
 
 volumes:
-  db_data:
+  postgres_data:

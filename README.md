@@ -7,12 +7,40 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Ejecutar ASEIS con PostgreSQL
+
+Ingeniería Económica y Sistemas Contables usan una sola base PostgreSQL, `appdb` por defecto. Copia `.env.example` a `.env` si aún no tienes ese archivo y define `DB_PASSWORD`. Construye la imagen desde la raíz del proyecto.
+
+```powershell
+docker compose build app
+```
+
+Si la instalación es nueva, ejecuta `docker compose run --rm --no-deps app php artisan key:generate --show` y copia el resultado a `APP_KEY` en `.env`.
+
+Para iniciar una base nueva con el catálogo inicial de roles y permisos, ejecuta estos comandos desde la raíz.
+
+```powershell
+docker compose up -d --wait postgres
+docker compose run --rm --no-deps app php artisan migrate --seed
+docker compose up -d --wait
+```
+
+La aplicación queda en [localhost:8080](http://localhost:8080) y Adminer en [localhost:8082](http://localhost:8082). En Adminer, selecciona PostgreSQL y usa el servidor `postgres` con las credenciales de `.env`.
+
+Si la instalación anterior usa MySQL, conserva su volumen `db_data` y los adjuntos de `storage/app`. El servicio PostgreSQL escribe en un volumen separado, `postgres_data`. Transfiere los registros a PostgreSQL antes de dirigir la aplicación a esa base. El archivo `appdb.sql` es un respaldo de MySQL.
+
+Para ejecutar la suite contra un PostgreSQL temporal que se elimina al detener el servicio de pruebas, usa:
+
+```powershell
+docker compose -f tests/compose.yaml up --abort-on-container-exit --exit-code-from pruebas
+```
+
 ## Administración de ASEIS
 
 Desde la carpeta del proyecto, aplica la actualización del catálogo a la instalación RBAC existente.
 
 ```powershell
-docker compose exec -T app php artisan migrate --database=mysql --path=database/migrations/2026_11_29_000000_agregar_permiso_crear_usuarios.php
+docker compose exec -T app php artisan migrate --path=database/migrations/2026_11_29_000000_agregar_permiso_crear_usuarios.php
 ```
 
 La migración incorpora `usuarios.crear` y lo concede al rol `administrador` al introducir el permiso. En una instalación nueva, el seeder inicial incluye el permiso al crear el rol. Las concesiones posteriores se administran desde [Usuarios y roles](http://localhost:8080/admin/panel).
@@ -27,7 +55,7 @@ Una cuenta es **administradora operativa** cuando la unión de sus roles concede
 
 La creación de cuentas requiere adicionalmente `usuarios.crear`. Cada cuenta nueva empieza sin roles. El panel muestra las secciones correspondientes a las capacidades concedidas. La ficha de una persona identifica todos los roles que conceden cada permiso.
 
-En la ficha de un rol, **Revisar impacto** muestra quiénes perderían o conservarían cada permiso en forma de recuentos. **Confirmar cambios** vuelve a calcular el impacto y pide otra confirmación cuando cambia. El panel y la API serializan las escrituras en una transacción de MySQL. Una retirada que elimina la última cuenta administradora operativa se revierte.
+En la ficha de un rol, **Revisar impacto** muestra quiénes perderían o conservarían cada permiso en forma de recuentos. **Confirmar cambios** vuelve a calcular el impacto y pide otra confirmación cuando cambia. El panel y la API serializan las escrituras en una transacción de PostgreSQL. Una retirada que elimina la última cuenta administradora operativa se revierte.
 
 ## About Laravel
 

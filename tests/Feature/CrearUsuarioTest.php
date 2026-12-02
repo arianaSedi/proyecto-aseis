@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Role;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -49,7 +50,7 @@ class CrearUsuarioTest extends TestCase
 
         $this->artisan('aseis:crear-usuario')
             ->expectsQuestion('Nombre', 'Otro nombre')
-            ->expectsQuestion('Correo electrónico', $existente->email)
+            ->expectsQuestion('Correo electrónico', DB::getDriverName() === 'pgsql' ? strtoupper($existente->email) : $existente->email)
             ->expectsOutput('Ya existe una cuenta con ese correo.')
             ->assertFailed();
 

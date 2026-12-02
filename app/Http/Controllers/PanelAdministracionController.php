@@ -30,7 +30,7 @@ class PanelAdministracionController extends Controller
         $buscar = $request->validate(['buscar' => ['nullable', 'string', 'max:255']])['buscar'] ?? '';
         $usuarios = User::select('id', 'name', 'email')->with('roles:id,codigo,nombre')
             ->when($buscar !== '', fn ($q) => $q->where(function ($q) use ($buscar) {
-                $q->where('name', 'like', '%'.$buscar.'%')->orWhere('email', 'like', '%'.$buscar.'%');
+                $q->whereLike('name', '%'.$buscar.'%')->orWhereLike('email', '%'.$buscar.'%');
             }))->orderBy('name')->orderBy('id')->paginate(15)->withQueryString();
 
         return view('admin.usuarios', compact('usuarios', 'buscar'));

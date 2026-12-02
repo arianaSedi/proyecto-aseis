@@ -1,17 +1,16 @@
 name: aseis-pruebas
 
 services:
-  mysql:
-    image: mysql:8.0
+  postgres:
+    image: postgres:17
     environment:
-      MYSQL_DATABASE: aseis_rbac_testing
-      MYSQL_USER: pruebas
-      MYSQL_PASSWORD: pruebas_local
-      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      POSTGRES_DB: aseis_rbac_testing
+      POSTGRES_USER: pruebas
+      POSTGRES_PASSWORD: pruebas_local
     tmpfs:
-      - /var/lib/mysql
+      - /var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "--protocol=tcp", "--host=127.0.0.1", "--silent"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pruebas", "-d", "aseis_rbac_testing"]
       interval: 2s
       timeout: 3s
       retries: 40
@@ -24,13 +23,13 @@ services:
       - ../Servidor Aseis/apache/evidencias.ini:/usr/local/etc/php/conf.d/evidencias.ini:ro
     environment:
       APP_ENV: testing
-      DB_CONNECTION: mysql
-      DB_HOST: mysql
-      DB_PORT: 3306
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
       DB_DATABASE: aseis_rbac_testing
       DB_USERNAME: pruebas
       DB_PASSWORD: pruebas_local
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
     command: ["php", "artisan", "test"]
