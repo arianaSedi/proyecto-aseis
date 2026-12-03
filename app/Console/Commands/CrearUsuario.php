@@ -65,6 +65,11 @@ class CrearUsuario extends Command
         }
 
         $this->info("Cuenta creada sin roles para {$usuario->email}.");
+        if ($usuario->sendEmailVerificationNotification()) {
+            $this->info('Se envió el correo de confirmación.');
+        } else {
+            $this->warn('No se pudo enviar la confirmación. La persona puede solicitar otro enlace desde su perfil.');
+        }
 
         return self::SUCCESS;
     }

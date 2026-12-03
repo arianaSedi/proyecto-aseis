@@ -6,6 +6,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    env_file:
+      - path: ${ASEIS_GMAIL_ENV:-${LOCALAPPDATA:-.}/ASEIS/gmail.env}
+        required: false
     environment:
       APP_URL: ${APP_URL:-http://localhost:${APP_PORT:-8080}}
       DB_CONNECTION: pgsql

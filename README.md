@@ -45,7 +45,7 @@ docker compose exec -T app php artisan migrate --path=database/migrations/2026_1
 
 La migración incorpora `usuarios.crear` y lo concede al rol `administrador` al introducir el permiso. En una instalación nueva, el seeder inicial incluye el permiso al crear el rol. Las concesiones posteriores se administran desde [Usuarios y roles](http://localhost:8080/admin/panel).
 
-Una cuenta es **administradora operativa** cuando la unión de sus roles concede los siete permisos siguientes.
+Una cuenta **activa** es **administradora operativa** cuando la unión de sus roles concede los siete permisos siguientes.
 
 | Capacidad | Permisos efectivos |
 |---|---|
@@ -55,7 +55,53 @@ Una cuenta es **administradora operativa** cuando la unión de sus roles concede
 
 La creación de cuentas requiere adicionalmente `usuarios.crear`. Cada cuenta nueva empieza sin roles. El panel muestra las secciones correspondientes a las capacidades concedidas. La ficha de una persona identifica todos los roles que conceden cada permiso.
 
+En una instalación que ya tiene el historial administrativo, ejecuta estos comandos desde la raíz del proyecto para incorporar la gestión de estado.
+
+```powershell
+docker compose build app
+docker compose up -d --wait postgres
+docker compose run --rm --no-deps app php artisan migrate --path=database/migrations/2026_12_02_000000_agregar_estado_de_cuentas.php --force
+docker compose up -d --no-deps app
+```
+
+Las cuentas existentes y las nuevas quedan activas por defecto. El permiso `usuarios.gestionar_estado` habilita **Desactivar cuenta** y **Reactivar cuenta** en la ficha y se concede inicialmente al rol `administrador`. Cada cambio exige un motivo y se puede consultar en **Ver historial**. Al desactivar una cuenta se revocan sus sesiones. Cuando se reincorpora, la persona debe volver a iniciar sesión con sus credenciales.
+
 En la ficha de un rol, **Revisar impacto** muestra quiénes perderían o conservarían cada permiso en forma de recuentos. **Confirmar cambios** vuelve a calcular el impacto y pide otra confirmación cuando cambia. El panel y la API serializan las escrituras en una transacción de PostgreSQL. Una retirada que elimina la última cuenta administradora operativa se revierte.
+
+## Recuperar la contraseña
+
+Desde **Iniciar sesión → Olvidé mi contraseña**, introduce el correo de una cuenta activa. Abre el mensaje de ASEIS, pulsa **Definir una contraseña nueva** y confirma la nueva clave. ASEIS te devuelve al inicio de sesión. Cada enlace dura 60 minutos, admite un uso y caduca también si se emite otro o se desactiva la cuenta.
+
+La imagen Docker contiene el código. Para incorporar los cambios, ejecuta los comandos de compilación y migración de estado de cuentas de la sección anterior. La recuperación utiliza la tabla existente `password_reset_tokens`.
+
+**Gmail en Windows.** Con Docker en marcha, ejecuta este comando desde la carpeta del proyecto.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\configurar-gmail.ps1
+```
+
+Introduce el correo remitente y, en el segundo campo de entrada oculta, la [contraseña de aplicación de Google](https://myaccount.google.com/apppasswords). El asistente comprueba la autenticación con Gmail por TLS y activa el correo al recrear el servicio `app`. La configuración se guarda en `%LOCALAPPDATA%\ASEIS\gmail.env`, fuera del proyecto y de OneDrive. Puedes ejecutar el mismo comando para sustituir la clave.
+
+Para configurar SMTP manualmente, estas son las variables del `.env` privado que monta el servicio `app`.
+
+| Variable | Valor |
+|---|---|
+| `APP_URL` | URL pública accesible desde el navegador del destinatario, incluido el puerto cuando corresponda. |
+| `MAIL_MAILER` | `smtp` para usar el servidor SMTP. |
+| `MAIL_HOST`, `MAIL_PORT` | Nombre accesible desde el contenedor y puerto del proveedor. |
+| `MAIL_SCHEME` | `smtp` para STARTTLS o `smtps` para TLS implícito, según el proveedor. |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | Credenciales privadas del proveedor. |
+| `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Dirección remitente autorizada y nombre visible de ASEIS. |
+
+Tras cambiar la configuración, ejecuta `docker compose up -d --no-deps --force-recreate app`. Con `MAIL_MAILER=log`, los correos de recuperación se mantienen solo en memoria durante la petición. Para verificar el mensaje simulado y el flujo en la base aislada, ejecuta `docker compose -f tests/compose.yaml run --rm pruebas php artisan test --filter=RecuperacionContrasenaTest`.
+
+**Prueba desde el navegador con un buzón local.** Con Compose en marcha, puedes conectar Mailpit a la red del proyecto. Su interfaz web queda disponible solo en tu equipo. [Documentación de Mailpit para Docker](https://mailpit.axllent.org/docs/install/docker/)
+
+```powershell
+docker run --rm -d --name aseis-buzon --network servidoraseis_laravel_net -p 127.0.0.1:8025:8025 axllent/mailpit
+```
+
+En el `.env` de desarrollo usa `MAIL_MAILER=smtp`, `MAIL_SCHEME=smtp`, `MAIL_HOST=aseis-buzon`, `MAIL_PORT=1025`, `MAIL_USERNAME=null` y `MAIL_PASSWORD=null`. Recrea el servicio `app`, solicita la recuperación con una cuenta de prueba y abre el mensaje en [el buzón local](http://localhost:8025). Al terminar, detén el buzón con `docker stop aseis-buzon` y restablece la configuración de correo de desarrollo.
 
 ## About Laravel
 
