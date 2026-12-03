@@ -44,6 +44,26 @@ class Asignaciones
         self::transaccion(fn () => $this->aplicarPermisos($rol, $asignar ? [$permiso->id] : [], $asignar ? [] : [$permiso->id]));
     }
 
+    public function cambiarEstado(User $usuario, bool $activa, int $version, string $motivo): void
+    {
+        self::transaccion(function () use ($usuario, $activa, $version, $motivo) {
+            Gate::authorize('usuarios.gestionar_estado');
+            $cuenta = User::whereKey($usuario->id)->lockForUpdate()->firstOrFail();
+            if ($cuenta->version_acceso !== $version || $cuenta->activa === $activa) {
+                throw ValidationException::withMessages(['estado' => 'La ficha cambió. Revisa el estado actual de la cuenta.']);
+            }
+            $anterior = $cuenta->activa;
+            $cuenta->activa = $activa;
+            $cuenta->version_acceso++;
+            $cuenta->setRememberToken(null);
+            $cuenta->save();
+            if (! $activa) {
+                $this->comprobarAdministrador();
+            }
+            Historial::estadoCuenta($cuenta, $anterior, $motivo);
+        });
+    }
+
     private function autorizarPermisos(array $agregar, array $retirar): void
     {
         if ($agregar) {
@@ -75,6 +95,8 @@ class Asignaciones
     {
         $existe = DB::table('role_user as ru')
             ->select('ru.user_id')
+            ->join('users as u', 'u.id', '=', 'ru.user_id')
+            ->where('u.activa', true)
             ->join('permiso_role as pr', 'pr.role_id', '=', 'ru.role_id')
             ->join('permisos as p', 'p.id', '=', 'pr.permiso_id')
             ->whereIn('p.codigo', Permiso::ADMINISTRACION_OPERATIVA)

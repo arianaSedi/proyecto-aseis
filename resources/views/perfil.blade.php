@@ -13,6 +13,7 @@
                 <div>
                     <dt class="text-slate-600">Correo electrónico</dt>
                     <dd class="mt-1 break-all font-medium">{{ $cuenta->email }}</dd>
+                    <dd class="mt-1 text-slate-600">{{ $cuenta->hasVerifiedEmail() ? 'Correo confirmado' : 'Pendiente de confirmación' }}</dd>
                 </div>
                 <div>
                     <dt class="text-slate-600">Roles asignados</dt>
@@ -29,6 +30,13 @@
                     </dd>
                 </div>
             </dl>
+
+            @unless ($cuenta->hasVerifiedEmail())
+                <form method="POST" action="{{ route('verification.send') }}" class="mt-4">
+                    @csrf
+                    <x-boton variante="secundario">Reenviar correo de confirmación</x-boton>
+                </form>
+            @endunless
 
             <form method="POST" action="{{ route('logout') }}" class="mt-6 border-t border-fondo-300 pt-5">
                 @csrf

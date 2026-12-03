@@ -33,6 +33,7 @@
                     <tr>
                         <th class="text-left">Nombre</th>
                         <th class="text-left">Correo</th>
+                        <th class="text-left">Estado</th>
                         <th class="text-left">Roles</th>
                         <th class="text-right"><span class="sr-only">Acciones</span></th>
                     </tr>
@@ -52,6 +53,7 @@
                                 </a>
                             </td>
                             <td class="text-slate-600">{{ $usuario->email }}</td>
+                            <td><x-insignia :color="$usuario->activa ? 'verde' : 'gris'">{{ $usuario->activa ? 'Activa' : 'Inactiva' }}</x-insignia></td>
                             <td>
                                 @if ($nombresRoles->isEmpty())
                                     <span class="chip-rol-tabla chip-sin-rol">Sin roles</span>
@@ -68,7 +70,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="py-6 text-center text-slate-500">No se encontraron usuarios.</td></tr>
+                        <tr><td colspan="5" class="py-6 text-center text-slate-500">No se encontraron usuarios.</td></tr>
                     @endforelse
                 </tbody>
             </table>

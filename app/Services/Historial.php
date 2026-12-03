@@ -28,13 +28,19 @@ class Historial
             $campo, $asignar ? 'Sin asignar' : 'Asignado', $asignar ? 'Asignado' : 'Sin asignar');
     }
 
-    private static function anotar(string $entidad, int $id, string $referencia, string $campo, string $anterior, string $nuevo): void
+    public static function estadoCuenta(User $cuenta, bool $anterior, string $motivo): void
+    {
+        self::anotar($cuenta->getTable(), $cuenta->id, $cuenta->name, 'Estado de la cuenta',
+            $anterior ? 'Activa' : 'Inactiva', $cuenta->activa ? 'Activa' : 'Inactiva', $motivo);
+    }
+
+    private static function anotar(string $entidad, int $id, string $referencia, string $campo, string $anterior, string $nuevo, ?string $motivo = null): void
     {
         $actor = Auth::user();
         DB::table('historial')->insert([
             'fecha' => now(), 'actor_id' => $actor->id, 'actor_nombre' => $actor->name,
             'entidad' => $entidad, 'registro_id' => $id, 'referencia' => $referencia,
-            'campo' => $campo, 'anterior' => $anterior, 'nuevo' => $nuevo,
+            'campo' => $campo, 'anterior' => $anterior, 'nuevo' => $nuevo, 'motivo' => $motivo,
         ]);
     }
 }

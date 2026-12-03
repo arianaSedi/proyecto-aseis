@@ -15,7 +15,7 @@ class AdministracionController extends Controller
 
     public function usuarios(): JsonResponse
     {
-        return response()->json(User::select('id', 'name', 'email')
+        return response()->json(User::select('id', 'name', 'email', 'activa')
             ->with('roles:id,codigo,nombre')->orderBy('id')->paginate());
     }
 

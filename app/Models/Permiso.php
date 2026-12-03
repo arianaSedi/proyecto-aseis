@@ -40,6 +40,7 @@ class Permiso extends Model
         'costos.registrar' => 'Crear eventos contables',
         'usuarios.ver' => 'Consultar usuarios y sus roles',
         'usuarios.crear' => 'Crear cuentas de usuario',
+        'usuarios.gestionar_estado' => 'Desactivar y reactivar cuentas',
         'roles.ver' => 'Consultar roles y sus permisos',
         'permisos.ver' => 'Consultar el catálogo de permisos',
         'usuarios.asignar_roles' => 'Asignar roles a usuarios',
